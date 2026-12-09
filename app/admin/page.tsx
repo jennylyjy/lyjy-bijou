@@ -371,7 +371,10 @@ function AdminPage() {
     o.status !== "cancelled" && (!statsSince || getOrderDateMs(o) >= statsSince)
   );
   const onlineOrders = orders.filter(o => o.source !== "caisse");
-  const clientEmailsFromOrders = Array.from(new Set(onlineOrders.map((order: any) => String(order?.clientEmail || "").trim().toLowerCase()).filter((email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))));
+  const clientEmailsFromOrders = Array.from(new Set([
+    ...orders.map((order: any) => String(order?.clientEmail || order?.email || "").trim().toLowerCase()),
+    ...users.map((user: any) => String(user?.email || user?.clientEmail || "").trim().toLowerCase()),
+  ].filter((email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))));
 
   const totalRevenue = visibleStatsOrders
     .reduce((sum, o) => sum + (typeof o.total === "number" ? o.total : parseFloat(o.total) || 0), 0);
