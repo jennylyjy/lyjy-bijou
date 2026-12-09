@@ -67,7 +67,7 @@ function AdminPage() {
   const [contactMessage, setContactMessage] = useState("");
   const [contactStatus, setContactStatus] = useState("");
   const [selectedClientEmails, setSelectedClientEmails] = useState<string[]>([]);
-  const [manualOrder, setManualOrder] = useState({ clientName: "", clientEmail: "", itemName: "Cadeau LYJY", quantity: "1", total: "0", sendConfirmation: true });
+  const [manualOrder, setManualOrder] = useState({ clientName: "", clientEmail: "", address: { street: "", complement: "", postalCode: "", city: "", country: "France" }, itemName: "Cadeau LYJY", quantity: "1", total: "0", sendConfirmation: true });
   const [manualOrderClientSearch, setManualOrderClientSearch] = useState("");
   const [manualOrderStatus, setManualOrderStatus] = useState("");
   const [inventorySearch, setInventorySearch] = useState("");
@@ -747,10 +747,10 @@ function AdminPage() {
     const total = Math.max(0, Number(manualOrder.total) || 0);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !manualOrder.itemName.trim()) { setManualOrderStatus("Renseignez un e-mail client et le cadeau."); return; }
     setManualOrderStatus("Création de la commande…");
-    const order = { id: `CMD-M-${Date.now().toString().slice(-8)}`, clientName: manualOrder.clientName.trim() || "Client", clientEmail: email, status: "preparing", total, subtotal: total, items: [{ name: manualOrder.itemName.trim(), title: manualOrder.itemName.trim(), quantity, price: total / quantity, options: { manualGift: true } }], source: "manual", isGift: true, createdAt: new Date().toISOString(), date: new Date().toLocaleDateString("fr-FR") };
+    const order = { id: `CMD-M-${Date.now().toString().slice(-8)}`, clientName: manualOrder.clientName.trim() || "Client", clientEmail: email, address: manualOrder.address, status: "preparing", total, subtotal: total, items: [{ name: manualOrder.itemName.trim(), title: manualOrder.itemName.trim(), quantity, price: total / quantity, options: { manualGift: true } }], source: "manual", isGift: true, createdAt: new Date().toISOString(), date: new Date().toLocaleDateString("fr-FR") };
     const created = await addDoc(collection(db, "orders"), order);
     if (manualOrder.sendConfirmation) { fetch("/api/send-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "ORDER_CONFIRMATION", email, orderDetails: { ...order, id: order.id, attachPdf: false } }) }).catch(() => undefined); }
-    setManualOrderStatus(`Commande ${order.id} créée. Le client la verra dans son compte.`); setManualOrder(current => ({ ...current, clientName: "", clientEmail: "", itemName: "Cadeau LYJY", quantity: "1", total: "0" }));
+    setManualOrderStatus(`Commande ${order.id} créée. Le client la verra dans son compte.`); setManualOrder(current => ({ ...current, clientName: "", clientEmail: "", address: { street: "", complement: "", postalCode: "", city: "", country: "France" }, itemName: "Cadeau LYJY", quantity: "1", total: "0" }));
   };
 
   const handleConfirmShipping = async (e: React.FormEvent) => {
@@ -836,8 +836,9 @@ function AdminPage() {
               <strong>Client :</strong> ${order.clientName || 'Client'}<br/>
               <strong>E-mail :</strong> ${order.clientEmail || 'N/A'}<br/>
               <strong>Adresse de livraison :</strong><br/>
-              ${order.address?.street || order.address || 'N/A'}<br/>
-              ${order.address?.postalCode || ''} ${order.address?.city || ''}
+              ${order.address?.street || order.addressDetails?.street || order.shippingAddress?.street || order.address || 'N/A'}<br/>
+              ${order.address?.complement || order.addressDetails?.complement || order.shippingAddress?.complement || ''}<br/>
+              ${order.address?.postalCode || order.addressDetails?.postalCode || order.shippingAddress?.postalCode || ''} ${order.address?.city || order.addressDetails?.city || order.shippingAddress?.city || ''}
             </div>
           </div>
           <table>
@@ -1785,7 +1786,7 @@ function AdminPage() {
             </h2>
             <form onSubmit={createManualOrder} className="border border-[#C4A77D]/50 bg-[#C4A77D]/5 p-4 space-y-3">
               <div><h3 className="text-[#C4A77D]">Créer une commande cadeau</h3><p className="mt-1 text-xs text-stone-500">La commande sera visible dans le compte du client. Les e-mails d’expédition et de livraison seront ensuite envoyés depuis les boutons de suivi.</p></div>
-              <div className="relative"><input value={manualOrderClientSearch} onChange={event => setManualOrderClientSearch(event.target.value)} placeholder="Rechercher un client par nom, e-mail ou code postal..." className="w-full border border-[#C4A77D] bg-black p-3 text-sm" />{manualOrderClientSearch.trim() && <div className="absolute left-0 right-0 top-full z-10 mt-1 max-h-56 overflow-y-auto border border-stone-700 bg-stone-950">{manualOrderClientResults.length ? manualOrderClientResults.map((user: any) => <button key={user.id} type="button" onClick={() => { setManualOrder(current => ({ ...current, clientName: `${user.firstName || ""} ${user.lastName || ""}`.trim(), clientEmail: user.email || "" })); setManualOrderClientSearch(`${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email || ""); }} className="block w-full border-b border-stone-800 p-3 text-left text-sm hover:bg-[#C4A77D]/10"><span className="block text-[#C4A77D]">{user.firstName} {user.lastName}</span><span className="text-xs text-stone-500">{user.email} · {user.addressDetails?.postalCode || user.postalCode || ""}</span></button>) : <p className="p-3 text-sm text-stone-500">Aucun client trouvé.</p>}</div>}</div>
+              <div className="relative"><input value={manualOrderClientSearch} onChange={event => setManualOrderClientSearch(event.target.value)} placeholder="Rechercher un client par nom, e-mail ou code postal..." className="w-full border border-[#C4A77D] bg-black p-3 text-sm" />{manualOrderClientSearch.trim() && <div className="absolute left-0 right-0 top-full z-10 mt-1 max-h-56 overflow-y-auto border border-stone-700 bg-stone-950">{manualOrderClientResults.length ? manualOrderClientResults.map((user: any) => <button key={user.id} type="button" onClick={() => { const address = user.addressDetails || {}; setManualOrder(current => ({ ...current, clientName: `${user.firstName || ""} ${user.lastName || ""}`.trim(), clientEmail: user.email || "", address: { street: address.street || "", complement: address.complement || "", postalCode: address.postalCode || "", city: address.city || "", country: address.country || "France" } })); setManualOrderClientSearch(`${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email || ""); }} className="block w-full border-b border-stone-800 p-3 text-left text-sm hover:bg-[#C4A77D]/10"><span className="block text-[#C4A77D]">{user.firstName} {user.lastName}</span><span className="text-xs text-stone-500">{user.email} · {user.addressDetails?.postalCode || user.postalCode || ""}</span></button>) : <p className="p-3 text-sm text-stone-500">Aucun client trouvé.</p>}</div>}</div>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2"><input value={manualOrder.clientName} onChange={event => setManualOrder(current => ({ ...current, clientName: event.target.value }))} placeholder="Nom du client" className="border border-stone-700 bg-black p-3 text-sm" /><input type="email" required value={manualOrder.clientEmail} onChange={event => setManualOrder(current => ({ ...current, clientEmail: event.target.value }))} placeholder="E-mail du client" className="border border-stone-700 bg-black p-3 text-sm" /><input required value={manualOrder.itemName} onChange={event => setManualOrder(current => ({ ...current, itemName: event.target.value }))} placeholder="Cadeau / article" className="border border-stone-700 bg-black p-3 text-sm" /><div className="grid grid-cols-2 gap-3"><input type="number" min="1" value={manualOrder.quantity} onChange={event => setManualOrder(current => ({ ...current, quantity: event.target.value }))} placeholder="Quantité" className="border border-stone-700 bg-black p-3 text-sm" /><input type="number" min="0" step="0.01" value={manualOrder.total} onChange={event => setManualOrder(current => ({ ...current, total: event.target.value }))} placeholder="Montant (€)" className="border border-stone-700 bg-black p-3 text-sm" /></div></div>
               <label className="flex items-center gap-2 text-xs text-stone-400"><input type="checkbox" checked={manualOrder.sendConfirmation} onChange={event => setManualOrder(current => ({ ...current, sendConfirmation: event.target.checked }))} /> Envoyer aussi l’e-mail de confirmation avec le style LYJY</label>
               <button type="submit" className="bg-[#C4A77D] px-4 py-3 text-xs uppercase tracking-widest text-black">Créer la commande cadeau</button>{manualOrderStatus && <p className="text-sm text-[#C4A77D]">{manualOrderStatus}</p>}
@@ -2996,7 +2997,7 @@ function AdminPage() {
                   />
                 </div>
 
-                {editingArticle.isCustomGiftCard && (
+                {editingArticle?.isCustomGiftCard && (
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block uppercase text-stone-500 mb-1">Montant minimum (€)</label>
@@ -3027,7 +3028,7 @@ function AdminPage() {
                   </div>
                 )}
 
-                {(editingArticle.isAdvent || editingArticle.category === "calendrier-avent") && (
+                {(editingArticle?.isAdvent || editingArticle?.category === "calendrier-avent") && (
                   <div>
                     <label className="block uppercase text-stone-500 mb-2">Catégories proposées dans ce calendrier</label>
                     <div className="grid grid-cols-2 gap-3">

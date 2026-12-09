@@ -229,6 +229,14 @@ export default function AccountPage() {
     }
   };
 
+  const getTrackingUrl = (order: any) => {
+    const tracking = encodeURIComponent(String(order.trackingNumber || ""));
+    if (!tracking) return "";
+    if (String(order.carrier || "").toLowerCase().includes("mondial")) return `https://www.mondialrelay.fr/suivi-de-colis/?NumeroExpedition=${tracking}`;
+    if (String(order.carrier || "").toLowerCase().includes("chronopost")) return `https://www.chronopost.fr/tracking-no-carte/suivi-page?listeNumeropiece=${tracking}`;
+    return `https://www.laposte.fr/outils/suivre-vos-envois?code=${tracking}`;
+  };
+
   if (!currentUser) return null;
 
   return (
@@ -482,11 +490,19 @@ export default function AccountPage() {
                           <div className="p-2 bg-green-500/10 border border-green-500/20 text-green-400 flex items-center gap-2">
                             <Truck className="w-4 h-4" />
                             <span>
-                              N° de Suivi Colissimo :{" "}
-                              <strong>{order.trackingNumber}</strong>
+                              N° de suivi {order.carrier || "transporteur"} :{" "}
+                              <a href={getTrackingUrl(order)} target="_blank" rel="noreferrer" className="underline"><strong>{order.trackingNumber}</strong></a>
                             </span>
                           </div>
                         )}
+
+                        <div className="grid grid-cols-4 gap-1 pt-2 text-[10px] uppercase tracking-wider">
+                          {["preparing", "ready", "sent", "delivered"].map((step) => {
+                            const steps = ["preparing", "ready", "sent", "delivered"];
+                            const reached = steps.indexOf(order.status) >= steps.indexOf(step);
+                            return <div key={step} className={`border-t-2 pt-2 text-center ${reached ? "border-[#C4A77D] text-[#C4A77D]" : "border-stone-700 text-stone-600"}`}>{step === "preparing" ? "Préparation" : step === "ready" ? "Prête" : step === "sent" ? "Expédiée" : "Livrée"}</div>;
+                          })}
+                        </div>
 
                         <p>
                           <strong>Total : </strong>{" "}
