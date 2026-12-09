@@ -757,7 +757,9 @@ function AdminPage() {
     e.preventDefault();
     if (!shippingOrder) return;
 
-    await handleUpdateOrderStatus(shippingOrder.docId, "sent", {
+    const orderDocId = shippingOrder.docId || shippingOrder.id;
+    if (!orderDocId) { alert("Cette commande n’a pas d’identifiant Firestore valide."); return; }
+    await handleUpdateOrderStatus(orderDocId, "sent", {
       carrier,
       trackingNumber,
     });
@@ -1867,7 +1869,7 @@ function AdminPage() {
                           )}
                           {orderSubTab === "shipping" && (
                             <button 
-                              onClick={() => setShippingOrder(order)} 
+                              onClick={() => { setEditingArticle(null); setShippingOrder(order); }} 
                               className="px-3 py-1 bg-[#C4A77D] text-black text-[10px] uppercase hover:bg-[#b3956c] inline-flex items-center gap-1"
                             >
                               <Truck className="w-3 h-3" /> Expédier →
