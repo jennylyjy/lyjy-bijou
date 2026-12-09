@@ -3080,7 +3080,7 @@ function AdminPage() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 gap-3 border border-stone-800 p-4"><p className="text-[10px] uppercase tracking-widest text-[#C4A77D]">Référencement SEO</p><input value={editingArticle.seoTitle || ""} onChange={(e) => setEditingArticle({ ...editingArticle, seoTitle: e.target.value })} placeholder="Titre SEO" className={`w-full p-3 border text-sm ${isDayMode ? "bg-white border-stone-300" : "bg-black border-stone-800"}`} /><textarea rows={2} value={editingArticle.seoDescription || ""} onChange={(e) => setEditingArticle({ ...editingArticle, seoDescription: e.target.value })} placeholder="Description SEO" className={`w-full p-3 border text-sm ${isDayMode ? "bg-white border-stone-300" : "bg-black border-stone-800"}`} /></div>
+                {editingArticle && <div className="grid grid-cols-1 gap-3 border border-stone-800 p-4"><p className="text-[10px] uppercase tracking-widest text-[#C4A77D]">Référencement SEO</p><input value={editingArticle.seoTitle || ""} onChange={(e) => setEditingArticle({ ...editingArticle, seoTitle: e.target.value })} placeholder="Titre SEO" className={`w-full p-3 border text-sm ${isDayMode ? "bg-white border-stone-300" : "bg-black border-stone-800"}`} /><textarea rows={2} value={editingArticle.seoDescription || ""} onChange={(e) => setEditingArticle({ ...editingArticle, seoDescription: e.target.value })} placeholder="Description SEO" className={`w-full p-3 border text-sm ${isDayMode ? "bg-white border-stone-300" : "bg-black border-stone-800"}`} /></div>}
                 <div className="flex justify-end gap-3 pt-4 border-t border-stone-800">
                   <button 
                     type="button" 
