@@ -67,6 +67,8 @@ function AdminPage() {
   const [contactMessage, setContactMessage] = useState("");
   const [contactStatus, setContactStatus] = useState("");
   const [selectedClientEmails, setSelectedClientEmails] = useState<string[]>([]);
+  const [manualOrder, setManualOrder] = useState({ clientName: "", clientEmail: "", itemName: "Cadeau LYJY", quantity: "1", total: "0", sendConfirmation: true });
+  const [manualOrderStatus, setManualOrderStatus] = useState("");
   const [inventorySearch, setInventorySearch] = useState("");
   const [inventoryCounts, setInventoryCounts] = useState<Record<string, string>>({});
   const [contactMessages, setContactMessages] = useState<any[]>([]);
@@ -731,6 +733,19 @@ function AdminPage() {
       console.error("Erreur mise à jour commande :", error);
       alert("Erreur lors de la mise à jour de la commande.");
     }
+  };
+
+  const createManualOrder = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const email = manualOrder.clientEmail.trim().toLowerCase();
+    const quantity = Math.max(1, Number(manualOrder.quantity) || 1);
+    const total = Math.max(0, Number(manualOrder.total) || 0);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !manualOrder.itemName.trim()) { setManualOrderStatus("Renseignez un e-mail client et le cadeau."); return; }
+    setManualOrderStatus("Création de la commande…");
+    const order = { id: `CMD-M-${Date.now().toString().slice(-8)}`, clientName: manualOrder.clientName.trim() || "Client", clientEmail: email, status: "preparing", total, subtotal: total, items: [{ name: manualOrder.itemName.trim(), title: manualOrder.itemName.trim(), quantity, price: total / quantity, options: { manualGift: true } }], source: "manual", isGift: true, createdAt: new Date().toISOString(), date: new Date().toLocaleDateString("fr-FR") };
+    const created = await addDoc(collection(db, "orders"), order);
+    if (manualOrder.sendConfirmation) { fetch("/api/send-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "ORDER_CONFIRMATION", email, orderDetails: { ...order, id: order.id, attachPdf: false } }) }).catch(() => undefined); }
+    setManualOrderStatus(`Commande ${order.id} créée. Le client la verra dans son compte.`); setManualOrder(current => ({ ...current, clientName: "", clientEmail: "", itemName: "Cadeau LYJY", quantity: "1", total: "0" }));
   };
 
   const handleConfirmShipping = async (e: React.FormEvent) => {
@@ -1763,6 +1778,12 @@ function AdminPage() {
             <h2 className="font-serif text-xl tracking-[0.2em] text-[#C4A77D] flex items-center gap-2">
               <Package className="w-5 h-5" /> Suivi et Gestion des Commandes
             </h2>
+            <form onSubmit={createManualOrder} className="border border-[#C4A77D]/50 bg-[#C4A77D]/5 p-4 space-y-3">
+              <div><h3 className="text-[#C4A77D]">Créer une commande cadeau</h3><p className="mt-1 text-xs text-stone-500">La commande sera visible dans le compte du client. Les e-mails d’expédition et de livraison seront ensuite envoyés depuis les boutons de suivi.</p></div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2"><input value={manualOrder.clientName} onChange={event => setManualOrder(current => ({ ...current, clientName: event.target.value }))} placeholder="Nom du client" className="border border-stone-700 bg-black p-3 text-sm" /><input type="email" required value={manualOrder.clientEmail} onChange={event => setManualOrder(current => ({ ...current, clientEmail: event.target.value }))} placeholder="E-mail du client" className="border border-stone-700 bg-black p-3 text-sm" /><input required value={manualOrder.itemName} onChange={event => setManualOrder(current => ({ ...current, itemName: event.target.value }))} placeholder="Cadeau / article" className="border border-stone-700 bg-black p-3 text-sm" /><div className="grid grid-cols-2 gap-3"><input type="number" min="1" value={manualOrder.quantity} onChange={event => setManualOrder(current => ({ ...current, quantity: event.target.value }))} placeholder="Quantité" className="border border-stone-700 bg-black p-3 text-sm" /><input type="number" min="0" step="0.01" value={manualOrder.total} onChange={event => setManualOrder(current => ({ ...current, total: event.target.value }))} placeholder="Montant (€)" className="border border-stone-700 bg-black p-3 text-sm" /></div></div>
+              <label className="flex items-center gap-2 text-xs text-stone-400"><input type="checkbox" checked={manualOrder.sendConfirmation} onChange={event => setManualOrder(current => ({ ...current, sendConfirmation: event.target.checked }))} /> Envoyer aussi l’e-mail de confirmation avec le style LYJY</label>
+              <button type="submit" className="bg-[#C4A77D] px-4 py-3 text-xs uppercase tracking-widest text-black">Créer la commande cadeau</button>{manualOrderStatus && <p className="text-sm text-[#C4A77D]">{manualOrderStatus}</p>}
+            </form>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-5"><div className="border border-stone-800 p-4"><p className="text-[10px] uppercase tracking-widest text-stone-500">Chiffre d’affaires</p><p className="mt-2 text-2xl text-[#C4A77D]">{salesRevenue.toFixed(2)} €</p></div><div className="border border-stone-800 p-4"><p className="text-[10px] uppercase tracking-widest text-stone-500">Coût d’achat</p><p className="mt-2 text-2xl text-stone-300">{salesCost.toFixed(2)} €</p></div><div className="border border-stone-800 p-4"><p className="text-[10px] uppercase tracking-widest text-stone-500">Bénéfice estimé</p><p className="mt-2 text-2xl text-green-400">{estimatedProfit.toFixed(2)} €</p></div><div className="border border-stone-800 p-4"><p className="text-[10px] uppercase tracking-widest text-stone-500">Marge</p><p className="mt-2 text-2xl text-[#C4A77D]">{estimatedMargin.toFixed(1)} %</p></div><div className="border border-stone-800 p-4"><p className="text-[10px] uppercase tracking-widest text-stone-500">Panier moyen</p><p className="mt-2 text-2xl text-[#C4A77D]">{averageOrder.toFixed(2)} €</p></div></div>
             <div className="flex flex-wrap items-end gap-3 border border-stone-800 p-4"><label className="text-xs uppercase text-stone-500">Du<input type="date" value={statsFrom} onChange={(e) => setStatsFrom(e.target.value)} className="mt-1 block border border-stone-700 bg-black p-2 text-sm" /></label><label className="text-xs uppercase text-stone-500">Au<input type="date" value={statsTo} onChange={(e) => setStatsTo(e.target.value)} className="mt-1 block border border-stone-700 bg-black p-2 text-sm" /></label><button type="button" onClick={() => { setStatsFrom(""); setStatsTo(""); }} className="border border-stone-700 px-3 py-2 text-xs uppercase">Toute la période</button></div>
             <div className="border border-stone-800 p-4"><h3 className="mb-3 text-xs uppercase tracking-widest text-[#C4A77D]">Meilleures ventes</h3>{topProducts.length ? <div className="grid gap-2 md:grid-cols-2">{topProducts.map(([name, quantity]) => <div key={name} className="flex justify-between border-b border-stone-900 pb-2 text-sm"><span>{name}</span><strong className="text-[#C4A77D]">{quantity}</strong></div>)}</div> : <p className="text-sm text-stone-500">Aucune vente enregistrée.</p>}</div>
