@@ -18,7 +18,8 @@ function createWindow() {
     },
   });
 
-  window.loadURL(siteUrl);
+  if (process.env.LYJY_POS_URL) window.loadURL(siteUrl);
+  else window.loadFile(path.join(__dirname, "renderer", "index.html"));
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://")) shell.openExternal(url);
     return { action: "deny" };
