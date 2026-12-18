@@ -44,7 +44,7 @@
     "appId": "fr.lyjy.caisse",
     "productName": "LYJY Caisse",
     "files": ["electron/**/*", "package.json"],
-    "win": { "target": "nsis", "icon": "public/favicon.ico" },
+    "win": { "target": "nsis", "icon": "public/logo.png" },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true }
   }
 }
