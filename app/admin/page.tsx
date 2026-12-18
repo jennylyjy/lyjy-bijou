@@ -42,7 +42,7 @@ function AdminPage() {
   const [loginError, setLoginError] = useState("");
 
   // NAV ET DONNÉES
-  const [activeTab, setActiveTab] = useState("orders");
+  const [activeTab, setActiveTab] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("desktop") === "caisse" ? "cashier" : "orders");
   const [orderSubTab, setOrderSubTab] = useState("preparing");
   const [users, setUsers] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);

@@ -1,12 +1,16 @@
 {
   "name": "lyjy-bijoux",
   "version": "0.1.0",
+  "description": "Application de caisse Windows LYJY Atelier Bijoux",
+  "author": "LYJY Atelier Bijoux",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "desktop": "electron .",
+    "desktop:build": "electron-builder --win nsis"
   },
   "dependencies": {
     "@types/sanitize-html": "^2.16.2",
@@ -31,6 +35,16 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.12",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12"
+  },
+  "main": "electron/main.cjs",
+  "build": {
+    "appId": "fr.lyjy.caisse",
+    "productName": "LYJY Caisse",
+    "files": ["electron/**/*", "package.json"],
+    "win": { "target": "nsis", "icon": "public/favicon.ico" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true }
   }
 }
