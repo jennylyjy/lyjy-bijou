@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Bundle the CommonJS to ESM boundary between Firebase Auth, jwks-rsa and jose on Vercel.
+  transpilePackages: ["firebase-admin", "jwks-rsa", "jose"],
   poweredByHeader: false,
   async headers() {
     return [{
