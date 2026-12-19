@@ -10,12 +10,8 @@ import {
   X,
 } from "lucide-react";
 import {
-  collection,
   doc,
   getDoc,
-  getDocs,
-  query,
-  where,
 } from "firebase/firestore";
 import { useThemeStore } from "@/store/useThemeStore";
 import { useCartStore } from "@/store/useCartStore";
@@ -32,7 +28,6 @@ interface CouponData {
   expirationDate?: string | null;
   maxUses?: number | null;
   currentUses?: number;
-  usedBy?: string[];
 }
 
 interface GiftCardData {
@@ -126,20 +121,17 @@ const CartPage = () => {
   const items = useCartStore(
     state => state.items,
   );
-  const [referralCode, setReferralCode] = useState<{ code: string; uid: string } | null>(null);
+  const [referralCode, setReferralCode] = useState("");
   const hasShippableItems = items.some(item => !(item.options?.giftCard && item.options.deliveryType === "virtual"));
 
   useEffect(() => {
     const savedReferral = localStorage.getItem("lyjy_referral_code");
-    if (savedReferral && !auth.currentUser) {
-      getDocs(query(collection(db, "users"), where("referralCode", "==", savedReferral))).then(snapshot => {
-        if (!snapshot.empty) setReferralCode({ code: savedReferral, uid: snapshot.docs[0].id });
-      }).catch(() => undefined);
-    }
+    if (savedReferral) Promise.resolve().then(() => setReferralCode(savedReferral));
   }, []);
 
   useEffect(() => {
     const loadLoyaltyPoints = async () => {
+      await auth.authStateReady();
       if (!auth.currentUser) return setLoyaltyPoints(0);
       const snapshot = await getDoc(doc(db, "users", auth.currentUser.uid));
       setLoyaltyPoints(Math.max(0, Number(snapshot.data()?.loyaltyPoints) || 0));
@@ -230,12 +222,11 @@ const CartPage = () => {
     if (auth.currentUser) return setErrorMessage("Un compte déjà existant ne peut pas utiliser un code de parrainage.");
     const normalized = referralCodeInput.trim().toUpperCase();
     if (!normalized) return;
-    const snapshot = await getDocs(query(collection(db, "users"), where("referralCode", "==", normalized)));
-    if (snapshot.empty) return setErrorMessage("Ce code de parrainage n'existe pas.");
-    setReferralCode({ code: normalized, uid: snapshot.docs[0].id });
+    if (normalized.length > 64) return setErrorMessage("Code de parrainage trop long.");
+    setReferralCode(normalized);
     localStorage.setItem("lyjy_referral_code", normalized);
     setReferralCodeInput("");
-    setSuccessMessage("Code de parrainage enregistré pour votre première commande.");
+    setSuccessMessage("Le parrainage sera vérifié lors de votre première commande.");
   };
 
   const handleApplyCoupon = async (
@@ -255,36 +246,15 @@ const CartPage = () => {
           .toUpperCase()
           .trim();
 
-      const couponQuery = query(
-        collection(
-          db,
-          "coupons",
-        ),
-        where(
-          "code",
-          "==",
-          normalizedCode,
-        ),
-      );
-
-      const snapshot =
-        await getDocs(
-          couponQuery,
-        );
-
-      if (snapshot.empty) {
-        setErrorMessage(
-          "Ce code promo n'existe pas.",
-        );
-
-        return;
-      }
-
-      const couponDocument =
-        snapshot.docs[0];
-
-      const data =
-        couponDocument.data();
+      await auth.authStateReady();
+      const token = await auth.currentUser?.getIdToken();
+      const response = await fetch("/api/coupon", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? {Authorization: "Bearer " + token} : {}) },
+        body: JSON.stringify({code: normalizedCode}),
+      });
+      if (!response.ok) return setErrorMessage("Code promo indisponible.");
+      const data: CouponData & { alreadyUsed: boolean } = await response.json();
 
       const discountType: CouponData["discountType"] =
         data.discountType === "fixed" || data.discountType === "free_shipping"
@@ -293,7 +263,7 @@ const CartPage = () => {
 
       const couponData: CouponData = {
         id:
-          couponDocument.id,
+          data.id,
 
         code:
           String(
@@ -337,19 +307,6 @@ const CartPage = () => {
             ? data.currentUses
             : 0,
 
-        usedBy:
-          Array.isArray(
-            data.usedBy,
-          )
-            ? data.usedBy.filter(
-                (
-                  value,
-                ): value is string => (
-                  typeof value
-                  === "string"
-                ),
-              )
-            : [],
       };
 
       if (!couponData.isActive) {
@@ -403,19 +360,7 @@ const CartPage = () => {
         return;
       }
 
-      const currentUser =
-        getStoredUser();
-
-      const userEmail =
-        currentUser?.email
-        ?? "test@lyjy.fr";
-
-      if (
-        couponData.usedBy
-        ?.includes(
-          userEmail,
-        )
-      ) {
+      if (data.alreadyUsed) {
         setErrorMessage(
           "Vous avez déjà utilisé ce code promo.",
         );
@@ -651,11 +596,11 @@ const CartPage = () => {
           body: JSON.stringify({ items:items.map(({id,quantity,options})=>({id:String(id),quantity,options})), expectedTotal:totalWithLoyalty,
             giftCodes:appliedGiftCards.map(card=>card.code),couponCode:appliedCoupon?.code,usePoints:useLoyaltyPoints,
             shippingMethodId: selectedShippingMethod ? String(selectedShippingMethod.id) : "",servicePoint:servicePoints.find(point=>String(point.id)===selectedServicePoint),
-            giftPackaging,giftMessage,requestId })
+            giftPackaging,giftMessage,requestId,referralCode })
         });
         const stripeSession = await stripeResponse.json();
         if (!stripeResponse.ok || !stripeSession.url) throw new Error(stripeSession.error || "Paiement Stripe indisponible");
-        localStorage.setItem("lyjy_checkout_"+stripeSession.id, JSON.stringify(items));
+        sessionStorage.setItem("lyjy_checkout_"+stripeSession.id, JSON.stringify(items));
         window.location.assign(stripeSession.url);
       } catch (error) {
         setErrorMessage(getErrorMessage(error));
@@ -974,7 +919,7 @@ const CartPage = () => {
                   <button type="submit" className="border border-[#C4A77D] text-accent px-4 uppercase font-medium">OK</button>
                 </form>
               )}
-              {referralCode && <p className="border border-green-500/30 bg-green-500/10 p-2 text-green-400">Parrainage enregistré : {referralCode.code}</p>}
+              {referralCode && <p className="text-secondary">Parrainage à vérifier · {referralCode} <button type="button" className="underline" onClick={() => {setReferralCode(""); localStorage.removeItem("lyjy_referral_code");}}>Retirer</button></p>}
 
               <form
                 onSubmit={

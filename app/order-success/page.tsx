@@ -33,8 +33,6 @@ export default function OrderSuccessPage() {
     const id = new URLSearchParams(location.search).get("session_id");
     async function confirm() {
       if (!id) {
-        const saved = JSON.parse(localStorage.getItem("lyjy_last_order") || "null");
-        if (saved?.id && Array.isArray(saved.items)) setOrder(saved);
         setNotice("Aucune commande à afficher sur cet appareil.");
         return;
       }
@@ -48,8 +46,9 @@ export default function OrderSuccessPage() {
       if (!result.order) { setNotice("Paiement en attente de confirmation."); return; }
       setOrder(result.order);
       const key = "lyjy_checkout_"+id;
-      if (localStorage.getItem(key) === JSON.stringify(useCartStore.getState().items)) useCartStore.getState().clearCart();
-      localStorage.removeItem(key);
+      if (sessionStorage.getItem(key) === JSON.stringify(useCartStore.getState().items)) useCartStore.getState().clearCart();
+      sessionStorage.removeItem(key);
+      localStorage.removeItem("lyjy_referral_code");
       sessionStorage.removeItem("lyjy_checkout_request");
     }
     confirm().catch(error => { if (active) setNotice(error instanceof Error ? error.message : "Impossible de charger la commande."); });

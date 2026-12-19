@@ -82,6 +82,15 @@ export async function prepareCheckout(input: Record<string, unknown>, uid: strin
   });
   const profile = (await db.collection("users").doc(uid).get()).data();
   requireValue(profile, "Profil client introuvable.");
+  let referrerUid: string | null = null;
+  if (input.referralCode) {
+    const code = text(input.referralCode, 64).toUpperCase();
+    const matches = await db.collection("users").where("referralCode", "==", code).limit(2).get();
+    const prior = await db.collection("orders").where("userId", "==", uid).limit(1).get();
+    requireValue(code && matches.docs.length === 1 && matches.docs[0].id !== uid && prior.empty && !profile.firstOrderAt,
+      "Parrainage invalide ou déjà utilisé. Retirez le code pour continuer.");
+    referrerUid = matches.docs[0].id;
+  }
   const address = profile.addressDetails || {};
   let shipping = null;
   let shippingCents = 0;
@@ -124,7 +133,8 @@ export async function prepareCheckout(input: Record<string, unknown>, uid: strin
   let remaining = subtotal - discount;
   const cards: BalanceUse[] = [];
   requireValue(Array.isArray(input.giftCodes) && input.giftCodes.length <= 25, "Cartes cadeaux invalides.");
-  for (const code of new Set(input.giftCodes)) {
+  const uniqueCodes = new Set(input.giftCodes.map(value => text(value).toUpperCase()));
+  for (const code of uniqueCodes) {
     if (!remaining) break;
     const snap = await db.collection("giftCards").where("code","==",text(code).toUpperCase()).limit(1).get();
     const card = snap.docs[0]?.data();
@@ -138,7 +148,7 @@ export async function prepareCheckout(input: Record<string, unknown>, uid: strin
   requireValue(total === roundMoney(input.expectedTotal), "Le montant de votre panier a changé. Vérifiez le récapitulatif avant de payer.");
   requireValue(total === 0 || total >= 50, "Le paiement en ligne doit atteindre 0,50 €. Contactez l’atelier pour finaliser cette commande.");
   requireValue(!input.giftPackaging || input.giftPackaging === true, "Emballage invalide.");
-  return { userId: uid, clientEmail: email, clientName: [profile.firstName,profile.lastName].filter(Boolean).join(" ") || "Client", address, items, stock, cards, points, couponId, shipping,
+  return { userId: uid, clientEmail: email, clientName: [profile.firstName,profile.lastName].filter(Boolean).join(" ") || "Client", address, items, stock, cards, points, couponId, shipping, referrerUid,
     total: total / 100, subtotal: subtotal / 100, discountApplied: discount / 100, giftCardAmount: cards.reduce((sum,c)=>sum+c.cents,0)/100,
     giftPackaging: input.giftPackaging === true ? {enabled:true, price:1, message:text(input.giftMessage,300)} : null,
     loyaltyPointsUsed: points, loyaltyPointsEarned: Math.floor((subtotal-discount-points)/100) };
@@ -166,6 +176,7 @@ export async function changeReservation(tx: Transaction, order: Reserved, reserv
     }
     writes.push(()=>tx.update(ref,{quantity, isAvailable: quantity > 0, ...(variants.length ? {variants} : {})}));
   }
+  requireValue(new Set(order.cards.map(card => card.id)).size === order.cards.length, "Carte cadeau en double.");
   for (const card of order.cards) {
     const ref = db.collection("giftCards").doc(card.id);
     const data = (await tx.get(ref)).data();
@@ -209,6 +220,12 @@ export async function settleCheckout(session: Stripe.Checkout.Session) {
     const customer = await tx.get(db.collection("users").doc(data.userId));
     const now = new Date();
     const details = { ...data };
+    if (customer.exists && !customer.data()?.firstOrderAt) {
+      const sponsor = data.referrerUid ? await tx.get(db.collection("users").doc(data.referrerUid)) : null;
+      if (sponsor?.exists) tx.update(sponsor.ref, {referralUses: FieldValue.increment(1)});
+      else delete details.referrerUid;
+      tx.update(customer.ref, {firstOrderAt: now.toISOString()});
+    } else delete details.referrerUid;
     for (const key of ["state","stock","cards","points","couponId"]) delete details[key];
     const order = { ...details, id: "CMD-" + ref.id.slice(-12).toUpperCase(), createdAt:now.toISOString(),date:now.toLocaleDateString("fr-FR"),status:"preparing" };
     const deliveries = ref.collection("notifications");

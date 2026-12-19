@@ -179,21 +179,18 @@ function Catalog() {
         </div>
       )}
 
-      <div className="max-w-6xl mx-auto w-full space-y-10">
-        <div className="h-2" aria-hidden="true" />
-        <div className="relative overflow-hidden border border-[#C4A77D]/80 bg-cover bg-center p-3 text-center shadow-[0_12px_35px_rgba(0,0,0,0.35)] sm:p-5 md:p-8" style={{ backgroundImage: "linear-gradient(rgba(8,5,4,0.58), rgba(8,5,4,0.72)), url('/lyjy-banner-new.jpg')" }}>
+      <div className="max-w-6xl mx-auto w-full space-y-6">
+        <div className="relative rounded-3xl overflow-hidden border border-[#C4A77D]/80 bg-cover bg-center p-3 text-center shadow-[0_12px_35px_rgba(0,0,0,0.35)] sm:p-5 md:p-8" style={{ backgroundImage: "linear-gradient(rgba(9,24,49,0.48), rgba(6,16,34,0.69)), url('/lyjy-banner-new.jpg')" }}>
           <div className="relative z-10 flex items-center justify-center gap-2 sm:gap-5 md:gap-16">
-            <Image src="/logo.png" alt="LYJY" width={144} height={144} className="block h-14 w-14 shrink-0 object-contain drop-shadow-[0_0_14px_rgba(196,167,125,0.8)] animate-heartbeat sm:h-24 sm:w-auto md:h-36" />
             <div className="min-w-0">
             <p className="text-[8px] uppercase tracking-[0.18em] text-[#f2d29b] sm:text-[10px] sm:tracking-[0.35em]">Offre de bienvenue</p>
             <h2 className="mt-1 font-serif text-sm font-semibold leading-tight tracking-[0.04em] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] sm:mt-2 sm:text-xl sm:tracking-[0.12em] md:text-3xl">-5 % sur votre première commande</h2>
             <p className="mt-1 text-[9px] leading-tight text-white drop-shadow-[0_2px_3px_rgba(0,0,0,0.95)] sm:mt-2 sm:text-xs">Offre réservée aux 15 premières personnes qui passent leur toute première commande</p>
             <span className="mt-2 inline-block border border-[#f2d29b] bg-black/25 px-3 py-1 font-mono text-sm tracking-[0.2em] text-[#f2d29b] shadow-lg sm:mt-3 sm:px-5 sm:py-2 sm:text-lg sm:tracking-[0.25em]">LYJY5</span>
             </div>
-            <Image src="/logo.png" alt="LYJY" width={144} height={144} className="block h-14 w-14 shrink-0 object-contain drop-shadow-[0_0_14px_rgba(196,167,125,0.8)] animate-heartbeat sm:h-24 sm:w-auto md:h-36" />
           </div>
         </div>
-        <div className="border border-line p-3 md:p-4 space-y-3">
+        <div className="rounded-2xl bg-surface shadow-sm p-3 md:p-4 space-y-3">
           <div className="flex flex-col md:flex-row gap-2">
             <label className="flex flex-1 items-center gap-2 border border-line px-3"><Search className="h-4 w-4 text-muted" /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un article..." className="w-full bg-transparent p-2 text-sm outline-none" /></label>
             <select value={sort} onChange={(e) => setSort(e.target.value)} className="border border-line bg-background p-2 text-sm"><option value="newest">Nouveautés</option><option value="priceAsc">Prix croissant</option><option value="priceDesc">Prix décroissant</option><option value="name">Nom A-Z</option></select>
@@ -210,11 +207,11 @@ function Catalog() {
               <article
                 key={product.id}
                 className={`product-card relative mx-auto w-full max-w-none p-2 md:p-6 border flex flex-col justify-between transition-all duration-300 group ${
-                  isDayMode ? "bg-stone-100 border-stone-200 hover:border-[#C4A77D]" : "bg-surface border-line hover:border-[#C4A77D]"
+                  isDayMode ? "bg-surface border-line hover:border-[#C4A77D]" : "bg-surface border-line hover:border-[#C4A77D]"
                 }`}
               >
                 <div>
-                  <div className="product-card-image relative w-full h-24 sm:h-36 md:h-48 mb-2 md:mb-4 flex items-center justify-center bg-stone-900/10 overflow-hidden">
+                  <div className="product-card-image relative w-full aspect-square mb-2 md:mb-4 flex items-center justify-center bg-stone-900/10 overflow-hidden">
                     <Image
                       src={product.image}
                       alt={product.name}

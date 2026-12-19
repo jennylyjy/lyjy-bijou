@@ -8,7 +8,7 @@ import { ArrowLeft, Check } from "lucide-react";
 import { useThemeStore } from "@/store/useThemeStore";
 import { useCartStore, type CartItem } from "@/store/useCartStore";
 import { db } from "@/lib/firebase";
-import { addDoc, collection, doc, getDoc, onSnapshot, query, where, serverTimestamp, getDocs } from "firebase/firestore";
+import { collection, doc, getDoc, onSnapshot, query, where } from "firebase/firestore";
 import { auth } from "@/lib/firebase";
 // 1. Import du composant configurateur
 import CalendarConfigurator from "@/components/CalendarConfigurator";
@@ -66,7 +66,7 @@ export default function ArticleDetailPage() {
   const [reviewText, setReviewText] = useState("");
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewPhoto, setReviewPhoto] = useState("");
-  const [verifiedBuyer, setVerifiedBuyer] = useState(false);
+  const [posting, setPosting] = useState(false);
   const [relatedArticles, setRelatedArticles] = useState<Article[]>([]);
   const [zoomOpen, setZoomOpen] = useState(false);
 
@@ -112,8 +112,22 @@ export default function ArticleDetailPage() {
   }, [article]);
 
   useEffect(() => { if (!id) return; return onSnapshot(query(collection(db, "reviews"), where("articleId", "==", String(id))), snap => setReviews(snap.docs.map(item => ({ ...item.data(), id: item.id }) as Review))); }, [id]);
-  useEffect(() => { if (!auth.currentUser || !id) return; getDocs(query(collection(db, "orders"), auth.currentUser.emailVerified ? where("clientEmail", "==", auth.currentUser.email || "") : where("userId", "==", auth.currentUser.uid))).then(snap => setVerifiedBuyer(snap.docs.some(item => (item.data().items || []).some((product: { id?: string }) => product.id === id)))).catch(() => undefined); }, [id]);
-  const submitReview = async () => { if (!auth.currentUser || !reviewText.trim() || !id) return; await addDoc(collection(db, "reviews"), { articleId: String(id), userId: auth.currentUser.uid, userName: auth.currentUser.email?.split("@")[0] || "Client", rating: reviewRating, text: reviewText.trim(), photoUrl: reviewPhoto || null, verifiedPurchase: verifiedBuyer, createdAt: serverTimestamp() }); setReviewText(""); setReviewPhoto(""); };
+  const submitReview = async () => {
+    if (!auth.currentUser || !reviewText.trim() || !id || posting) return;
+    setPosting(true);
+    try {
+      const response = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + await auth.currentUser.getIdToken() },
+        body: JSON.stringify({articleId: String(id), rating: reviewRating, text: reviewText.trim(), photoUrl: reviewPhoto || null}),
+      });
+      if (!response.ok) throw new Error();
+      setReviewText("");
+      setReviewPhoto("");
+    } catch {
+      alert("Publication impossible. Vérifiez votre connexion et la taille de la photo.");
+    } finally { setPosting(false); }
+  };
 
   useEffect(() => {
     if (!article) return;
@@ -224,7 +238,7 @@ export default function ArticleDetailPage() {
         {/* Galerie Photos */}
         <div className="space-y-4">
           <div className="group aspect-square border border-line bg-inset overflow-hidden">
-            <button type="button" onClick={() => setZoomOpen(true)} className="h-full w-full cursor-zoom-in"><NextImage width={768} height={512} unoptimized src={activeImage} alt={article.title} onError={(event) => { event.currentTarget.src = "/logo.png"; }} loading="eager" decoding="async" className="h-full w-full origin-center object-cover transition-transform duration-300 ease-out group-hover:scale-150" /></button>
+            <button type="button" onClick={() => setZoomOpen(true)} className="h-full w-full cursor-zoom-in"><NextImage width={768} height={512} unoptimized src={activeImage} alt={article.title} onError={(event) => { event.currentTarget.src = "/logo.png"; }} loading="eager" fetchPriority="high" decoding="async" className="h-full w-full origin-center object-cover transition-transform duration-300 ease-out group-hover:scale-150" /></button>
           </div>
           {galleryImages.length > 1 && (
             <div className="flex gap-3 overflow-x-auto pb-2">
@@ -319,7 +333,7 @@ export default function ArticleDetailPage() {
           )}
         </div>
       </div>
-      <section className="max-w-5xl mx-auto w-full mt-12 border-t border-line pt-8 space-y-5"><h2 className="font-serif text-xl text-accent">Avis clients ({reviews.length})</h2>{auth.currentUser && <div className="space-y-2"><div className="flex gap-2">{[1,2,3,4,5].map(value => <button type="button" key={value} onClick={() => setReviewRating(value)} className={value <= reviewRating ? "text-accent text-xl" : "text-stone-600 text-xl"}>★</button>)}</div>{verifiedBuyer && <p className="text-xs text-green-400">✓ Achat vérifié</p>}<textarea value={reviewText} onChange={e => setReviewText(e.target.value)} placeholder="Votre avis après votre achat" className="w-full p-3 bg-background border border-line" /><input type="file" accept="image/*" onChange={e => { const file = e.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => setReviewPhoto(String(reader.result)); reader.readAsDataURL(file); }} className="text-xs" /><button type="button" onClick={submitReview} className="px-4 py-2 bg-[#C4A77D] text-black uppercase text-xs">Publier</button></div>}{reviews.map(review => <article key={review.id} className="border-b border-line pb-3"><div className="text-accent">{"★".repeat(review.rating || 0)}</div><p className="text-secondary">{review.text}</p>{review.photoUrl && <NextImage width={768} height={512} unoptimized src={review.photoUrl} alt="Photo client" className="mt-2 h-24 w-24 object-cover" />}{review.verifiedPurchase && <small className="mr-2 text-green-400">✓ Achat vérifié</small>}<small className="text-muted">{review.userName}</small></article>)}</section>
+      <section className="max-w-5xl mx-auto w-full mt-12 border-t border-line pt-8 space-y-5"><h2 className="font-serif text-xl text-accent">Avis clients ({reviews.length})</h2>{auth.currentUser && <div className="space-y-2"><div className="flex gap-2">{[1,2,3,4,5].map(value => <button type="button" key={value} onClick={() => setReviewRating(value)} className={value <= reviewRating ? "text-accent text-xl" : "text-stone-600 text-xl"}>★</button>)}</div><textarea value={reviewText} onChange={e => setReviewText(e.target.value)} maxLength={3000} placeholder="Votre avis après votre achat" className="w-full p-3 bg-background border border-line" /><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { const file = e.target.files?.[0]; setReviewPhoto(""); if (!file) return; if (file.size > 700000) { e.target.value = ""; alert("Photo trop grande (700 Ko maximum)."); return; } const reader = new FileReader(); reader.onload = () => setReviewPhoto(String(reader.result)); reader.readAsDataURL(file); }} className="text-xs" /><button type="button" disabled={posting} onClick={submitReview} className="px-4 py-2 bg-[#C4A77D] text-black uppercase text-xs">Publier</button></div>}{reviews.map(review => <article key={review.id} className="border-b border-line pb-3"><div className="text-accent">{"★".repeat(typeof review.rating === "number" && Number.isInteger(review.rating) && review.rating >= 1 && review.rating <= 5 ? review.rating : 0)}</div><p className="text-secondary">{review.text}</p>{review.photoUrl && <NextImage width={768} height={512} unoptimized src={review.photoUrl} alt="Photo client" className="mt-2 h-24 w-24 object-cover" />}{review.verifiedPurchase && <small className="mr-2 text-green-400">✓ Achat vérifié</small>}<small className="text-muted">{review.userName}</small></article>)}</section>
       {relatedArticles.length > 0 && <section className="max-w-5xl mx-auto w-full mt-12 border-t border-line pt-8"><h2 className="font-serif text-xl text-accent">Vous aimerez aussi</h2><div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4">{relatedArticles.map(item => <Link key={item.id} href={`/boutique/${item.id}`} className="border border-line p-2"><NextImage width={768} height={512} unoptimized src={item.imageUrl || "/logo.png"} alt={item.title} onError={(event) => { event.currentTarget.src = "/logo.png"; }} loading="lazy" className="aspect-square w-full object-cover" /><p className="mt-2 text-xs text-accent">{item.title}</p></Link>)}</div></section>}
       {zoomOpen && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-6" onClick={() => setZoomOpen(false)}><NextImage width={768} height={512} unoptimized src={activeImage} alt={article.title} className="max-h-[90vh] max-w-[90vw] object-contain" /></div>}
     </main>

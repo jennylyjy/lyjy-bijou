@@ -4,6 +4,12 @@ import { getAdminDb } from "@/lib/firebaseAdmin";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
+  const validField = (value: unknown, length: number) =>
+    typeof value === "string" && value.trim().length > 0 && value.length <= length && !/[\r\n]/.test(value);
+  if (!validField(body?.firstName, 100) || !validField(body?.lastName, 100) ||
+      !validField(body?.email, 254) || (body.orderNumber !== undefined && body.orderNumber !== "" && !validField(body.orderNumber, 100)) ||
+      typeof body.message !== "string" || !body.message.trim() || body.message.length > 5000)
+    return NextResponse.json({error: "Vérifiez les champs du formulaire (5 000 caractères maximum pour le message)."}, {status: 400});
   if (!body || !["claim", "contact"].includes(body.type) || !body.firstName || !body.lastName || !body.email || !body.message || (body.type === "claim" && !body.orderNumber)) return NextResponse.json({ error: "Champs obligatoires manquants" }, { status: 400 });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) return NextResponse.json({ error: "E-mail invalide" }, { status: 400 });
   const key = process.env.RESEND_API_KEY;

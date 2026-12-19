@@ -1,4 +1,4 @@
-import { getAdminAuth } from "@/lib/firebaseAdmin";
+import { requestUser } from "@/lib/firebaseAdmin";
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 
@@ -6,8 +6,7 @@ export async function POST(request: Request) {
   try {
     const { email, firstName } = await request.json();
     if (typeof email !== "string" || !email.includes("@")) return NextResponse.json({ error: "Adresse invalide" }, { status: 400 });
-    const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
-    const caller = token && await getAdminAuth().verifyIdToken(token).catch(() => null);
+    const caller = await requestUser(request);
     if (!caller || caller.email?.toLowerCase() !== email.trim().toLowerCase()) return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
     const key = process.env.RESEND_API_KEY;
     if (!key) return NextResponse.json({ error: "Service e-mail indisponible" }, { status: 503 });

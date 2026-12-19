@@ -14,12 +14,12 @@
   },
   "dependencies": {
     "@types/sanitize-html": "^2.16.2",
-    "firebase": "^12.17.1",
-    "firebase-admin": "^12.7.0",
+    "firebase": "^13.5.1",
+    "firebase-admin": "^14.7.0",
     "imapflow": "^2.1.2",
     "lucide-react": "^1.27.0",
     "mailparser": "^3.9.32",
-    "next": "16.2.12",
+    "next": "^16.5.3",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "resend": "^6.22.1",
@@ -32,22 +32,23 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "electron": "^39.2.7",
-    "electron-builder": "^26.0.12",
-    "esbuild": "^0.27.7",
+    "electron": "45.8.2",
+    "electron-builder": "27.0.0-alpha.18",
+    "esbuild": "0.28.2",
     "eslint": "^9",
-    "eslint-config-next": "16.2.12",
+    "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "@electron/rebuild": {
+      "node-gyp": "13.2.0"
+    }
   },
   "main": "electron/main.cjs",
   "build": {
     "appId": "fr.lyjy.caisse",
     "productName": "LYJY Caisse",
-    "files": [
-      "electron/**/*",
-      "package.json"
-    ],
     "win": {
       "target": "nsis",
       "icon": "public/logo.png"
@@ -56,6 +57,13 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true
-    }
+    },
+    "fileOptions": {
+      "files": [
+        "electron/**/*",
+        "package.json"
+      ]
+    },
+    "publish": null
   }
 }

@@ -33,6 +33,8 @@ export default function RootLayout({
 
   // Synchronise et charge le bon panier dès le chargement de l'application
   useEffect(() => {
+    localStorage.removeItem("lyjy_users");
+    localStorage.removeItem("lyjy_last_order");
     syncCart();
   }, [syncCart]);
 

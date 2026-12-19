@@ -168,13 +168,15 @@ export default function AccountPage() {
       if (auth.currentUser.email?.toLowerCase() !== String(currentUser.email).toLowerCase()) throw new Error("session-mismatch");
       const token = await auth.currentUser.getIdToken(true);
       const response = await fetch("/api/account/delete", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ email: currentUser.email }) });
-      if (!response.ok) throw new Error("delete-failed");
+      if (!response.ok) {
+        alert(response.status === 401 ? "Déconnectez-vous puis reconnectez-vous pour confirmer la suppression dans les cinq minutes." : "Suppression refusée. Contactez l’atelier si le problème persiste.");
+        return;
+      }
       await signOut(auth).catch(() => undefined);
       resetCart();
       localStorage.removeItem("lyjy_current_user");
       router.push("/");
     } catch {
-      alert("La suppression n’a pas abouti. Vérifiez que le dernier déploiement Vercel est actif et que les variables FIREBASE_ADMIN sont renseignées.");
       setSuccessMessage("La suppression a échoué. Reconnectez-vous puis réessayez.");
       setTimeout(() => setSuccessMessage(""), 4000);
     } finally {

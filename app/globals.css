@@ -23,7 +23,7 @@
   --foreground: light-dark(#17253a, #f7f1e7);
   --secondary: light-dark(#38475a, #d5ccbd);
   --muted: light-dark(#625c55, #b9b1a7);
-  --line: light-dark(#c9bba8, #594f45);
+  --line: light-dark(#d8cdbd, #39485c);
   --accent: light-dark(#805921, #e6c38b);
   --sapphire: light-dark(#163e70, #9fc2f0);
   --focus: light-dark(#254f85, #a7cbff);
@@ -98,7 +98,7 @@ a[href] {
 
 button:not(:disabled):hover,
 a[href]:hover {
-  filter: brightness(1.22);
+  filter: brightness(1.05);
 }
 
 button:not(:disabled):active,
@@ -120,7 +120,7 @@ a[href]:focus-visible {
   }
 }
 input[type="file"] {
-  color: #c4a77d;
+  color: var(--accent);
   font-size: 0.75rem;
   cursor: pointer;
 }
@@ -133,6 +133,49 @@ input[type="file"]::file-selector-button {
   padding: 0.6rem 0.85rem;
   cursor: pointer;
 }
+
+@layer base {
+  button, input, select, textarea, a.border, label.border {
+    border-radius: .8rem;
+  }
+  :where(main section.border, main div.border, main form.border, details, article, [role="dialog"]) {
+    border-radius: 1.25rem;
+  }
+  input, select, textarea {
+    border-color: var(--line);
+    accent-color: var(--sapphire);
+    transition: border-color .2s, box-shadow .2s;
+  }
+  :where(input, textarea, select):focus-visible {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 12%, transparent);
+  }
+  :where(main .bg-surface.border, main form.border, main details) {
+    box-shadow: 0 8px 26px light-dark(#2839580b, #0002);
+  }
+}
+
+.product-card {
+  border-radius: 1.35rem;
+  box-shadow: 0 6px 22px light-dark(#263b5710, #0003);
+}
+.product-card-image { border-radius: 1rem; }
+main button.bg-\[\#C4A77D\] {
+  background-image: linear-gradient(115deg,#dfc597,#c4a477 75%,#d1b582);
+  color: #101f36;
+  border-radius: 1.5rem;
+}
+main input::placeholder, main textarea::placeholder { color: var(--muted); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .product-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 30px light-dark(#24364c1c, #0005);
+  }
+}
+.hero-readable a { border-radius: 2rem; }
+.hero-readable a:hover { text-shadow: none; }
+.hero-readable :is(h1,h2,p.text-\[\#C4A77D\]) { color: #f3d298; }
+main :is(.text-red-400,.text-red-300) { color: light-dark(#992438,#ffabb1); }
+main :is(.text-green-400,.text-green-300) { color: light-dark(#186045,#8ae3b7); }
 
 @keyframes lyjy-sparkle {
   0% { opacity: 0; transform: translateY(4px) scale(0.4) rotate(0deg); }

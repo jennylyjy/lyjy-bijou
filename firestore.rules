@@ -43,9 +43,13 @@ service cloud.firestore {
     match /contactMessages/{id} { allow read, write: if admin(); }
     match /cashClosures/{id} { allow read, write: if admin(); }
     match /stockMovements/{id} { allow read, write: if admin(); }
-    match /coupons/{id} { allow read: if true; allow write: if admin(); }
+    match /coupons/{id} { allow read, write: if admin(); }
     match /giftCards/{id} { allow read: if admin(); allow write: if admin(); }
-    match /reviews/{id} { allow read: if true; allow create: if signedIn() && request.resource.data.userId == request.auth.uid; allow update, delete: if admin() || (signedIn() && resource.data.userId == request.auth.uid); }
+    match /reviews/{id} {
+      allow read: if true;
+      allow create, update: if admin();
+      allow delete: if admin() || owner(resource.data.userId);
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }

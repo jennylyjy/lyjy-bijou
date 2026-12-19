@@ -19,12 +19,7 @@ export interface CustomerProfile {
   referralUses?: number;
 }
 
-interface LegacyUser extends Omit<CustomerProfile, "uid"> {
-  password?: string;
-  confirmPassword?: string;
-}
-
-const normalizeProfile = (uid: string, data: Partial<LegacyUser>, email: string): CustomerProfile => ({
+const normalizeProfile = (uid: string, data: Partial<CustomerProfile>, email: string): CustomerProfile => ({
   uid,
   email: email.trim().toLowerCase(),
   firstName: String(data.firstName || ""),
@@ -40,20 +35,6 @@ const storeSafeProfile = (profile: CustomerProfile) => {
   localStorage.setItem("lyjy_current_user", JSON.stringify(profile));
 };
 
-const readLegacyUsers = (): LegacyUser[] => {
-  try {
-    const parsed = JSON.parse(localStorage.getItem("lyjy_users") || "[]");
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-};
-
-const removeMigratedLegacyUser = (email: string) => {
-  const remainingUsers = readLegacyUsers().filter(user => user.email?.toLowerCase() !== email.toLowerCase());
-  if (remainingUsers.length === 0) localStorage.removeItem("lyjy_users");
-  else localStorage.setItem("lyjy_users", JSON.stringify(remainingUsers));
-};
 
 export async function registerCustomer(data: Omit<CustomerProfile, "uid">, password: string) {
   const credential = await createUserWithEmailAndPassword(auth, data.email.trim().toLowerCase(), password);
@@ -73,34 +54,21 @@ export async function registerCustomer(data: Omit<CustomerProfile, "uid">, passw
 
 export async function loginCustomer(email: string, password: string) {
   const normalizedEmail = email.trim().toLowerCase();
-  try {
-    const credential = await signInWithEmailAndPassword(auth, normalizedEmail, password);
-    await credential.user.reload();
-    const snapshot = await getDoc(doc(db, "users", credential.user.uid));
-    const profile = normalizeProfile(credential.user.uid, snapshot.exists() ? snapshot.data() : {}, credential.user.email || normalizedEmail);
-    if (!snapshot.exists()) await setDoc(doc(db, "users", credential.user.uid), profile);
-    else if (!snapshot.data()?.referralCode) await setDoc(doc(db, "users", credential.user.uid), { referralCode: profile.referralCode }, { merge: true });
-    if (!profile.welcomeEmailSent) {
-      const delivery = await fetch("/api/welcome-email", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + await credential.user.getIdToken() }, body: JSON.stringify({ email: profile.email, firstName: profile.firstName }) }).catch(() => undefined);
-      if (delivery?.ok) {
-        profile.welcomeEmailSent = true;
-        await setDoc(doc(db, "users", credential.user.uid), { welcomeEmailSent: true }, { merge: true });
-      }
+  const credential = await signInWithEmailAndPassword(auth, normalizedEmail, password);
+  await credential.user.reload();
+  const snapshot = await getDoc(doc(db, "users", credential.user.uid));
+  const profile = normalizeProfile(credential.user.uid, snapshot.exists() ? snapshot.data() : {}, credential.user.email || normalizedEmail);
+  if (!snapshot.exists()) await setDoc(doc(db, "users", credential.user.uid), profile);
+  else if (!snapshot.data()?.referralCode) await setDoc(doc(db, "users", credential.user.uid), { referralCode: profile.referralCode }, { merge: true });
+  if (!profile.welcomeEmailSent) {
+    const delivery = await fetch("/api/welcome-email", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + await credential.user.getIdToken() }, body: JSON.stringify({ email: profile.email, firstName: profile.firstName }) }).catch(() => undefined);
+    if (delivery?.ok) {
+      profile.welcomeEmailSent = true;
+      await setDoc(doc(db, "users", credential.user.uid), { welcomeEmailSent: true }, { merge: true });
     }
-    storeSafeProfile(profile);
-    removeMigratedLegacyUser(normalizedEmail);
-    return profile;
-  } catch (firebaseError) {
-    const legacyUser = readLegacyUsers().find(user => user.email?.toLowerCase() === normalizedEmail && user.password === password);
-    if (!legacyUser) throw firebaseError;
-
-    const credential = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
-    const profile = normalizeProfile(credential.user.uid, legacyUser, normalizedEmail);
-    await setDoc(doc(db, "users", credential.user.uid), { ...profile, migratedAt: new Date().toISOString() });
-    storeSafeProfile(profile);
-    removeMigratedLegacyUser(normalizedEmail);
-    return profile;
   }
+  storeSafeProfile(profile);
+  return profile;
 }
 
 export async function logoutCustomer() {
