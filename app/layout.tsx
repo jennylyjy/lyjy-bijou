@@ -18,9 +18,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   const isDayMode = useThemeStore((state) => state.isDayMode);
+  const themeReady = useThemeStore((state) => state.ready);
   const syncCart = useCartStore((state) => state.syncCart);
   const pathname = usePathname();
   const hasSidebar = pathname !== "/" && pathname !== "/mon-compte" && !pathname.startsWith("/admin");
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-color-scheme: light)");
+    const followDevice = () => useThemeStore.setState({ isDayMode: preference.matches, ready: true });
+    followDevice();
+    preference.addEventListener("change", followDevice);
+    return () => preference.removeEventListener("change", followDevice);
+  }, []);
 
   // Synchronise et charge le bon panier dès le chargement de l'application
   useEffect(() => {
@@ -28,22 +37,22 @@ export default function RootLayout({
   }, [syncCart]);
 
   return (
-    <html lang="fr">
+    <html lang="fr" data-theme={themeReady ? (isDayMode ? "light" : "dark") : undefined}>
       <head>
         <title>LYJY Atelier Bijoux</title>
         <meta name="description" content="Bijoux artisanaux et créations uniques faits main par LYJY Atelier." />
         <meta name="keywords" content="bijoux artisanaux, bijoux faits main, créations uniques, LYJY Atelier, colliers, bracelets, bagues" />
-        <meta name="robots" content="index,follow" />
-        <link rel="canonical" href="https://www.lyjy.fr/" />
+        <meta name="robots" content={["/", "/a-propos", "/faq", "/cgv-cgu", "/contact", "/boutique"].includes(pathname) || pathname.startsWith("/boutique/") ? "index,follow" : "noindex,nofollow"} />
+        <link rel="canonical" href={"https://www.lyjy.fr" + pathname} />
         <meta property="og:title" content="LYJY Atelier Bijoux – Créations artisanales" />
         <meta property="og:description" content="Découvrez les bijoux artisanaux uniques de LYJY Atelier." />
-        <meta property="og:url" content="https://www.lyjy.fr/" />
+        <meta property="og:url" content={"https://www.lyjy.fr" + pathname} />
         <meta property="og:image" content="https://lyjy.fr/lyjy-banner-email.jpg" />
         <meta property="og:type" content="website" />
         <link rel="icon" href="/favicon.ico" />
       </head>
       <body className={`min-h-screen font-sans transition-colors duration-500 ${
-        isDayMode ? "bg-[#F9F8F6] text-stone-900" : "bg-black text-stone-200"
+        isDayMode ? "bg-background text-stone-900" : "bg-background text-foreground"
       }`}>
         <div className={hasSidebar ? "lg:ml-64" : ""}><PartyLensBanner /></div>
         <div className={hasSidebar ? "lg:pl-64" : ""}><Suspense fallback={null}><SiteSidebar /></Suspense>{children}</div>

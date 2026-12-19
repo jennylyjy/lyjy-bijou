@@ -55,34 +55,34 @@ export default function CatalogTaxonomyManager({
   };
 
   return (
-    <div className={`p-8 border space-y-5 ${isDayMode ? "bg-stone-100 border-stone-200" : "bg-stone-950 border-stone-900"}`}>
+    <div className={`p-8 border space-y-5 ${isDayMode ? "bg-stone-100 border-stone-200" : "bg-surface border-line"}`}>
       <div>
-        <h2 className="font-serif text-xl tracking-[0.2em] text-[#C4A77D]">Organisation du catalogue</h2>
-        <p className="mt-2 text-xs text-stone-500">Masquer retire le filtre de la boutique sans modifier les articles. Supprimer retire définitivement la valeur de la liste.</p>
+        <h2 className="font-serif text-xl tracking-[0.2em] text-accent">Organisation du catalogue</h2>
+        <p className="mt-2 text-xs text-muted">Masquer retire le filtre de la boutique sans modifier les articles. Supprimer retire définitivement la valeur de la liste.</p>
       </div>
       {feedback && (
         <div className={`border p-3 text-xs ${feedback.type === "success" ? "border-green-500/30 bg-green-500/10 text-green-400" : "border-red-500/30 bg-red-500/10 text-red-400"}`}>
           {feedback.message}
         </div>
       )}
-      {isSaving && <p className="text-xs text-[#C4A77D]">Enregistrement en cours...</p>}
+      {isSaving && <p className="text-xs text-accent">Enregistrement en cours...</p>}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
         {keys.map(key => (
-          <section key={key} className={`border p-4 ${isDayMode ? "border-stone-300 bg-white" : "border-stone-800 bg-black"}`}>
-            <h3 className="mb-3 text-xs uppercase tracking-widest text-[#C4A77D]">{taxonomyLabels[key]}</h3>
+          <section key={key} className={`border p-4 ${isDayMode ? "border-stone-300 bg-white" : "border-line bg-background"}`}>
+            <h3 className="mb-3 text-xs uppercase tracking-widest text-accent">{taxonomyLabels[key]}</h3>
             <div className="mb-3 flex gap-2">
               <input
                 value={newLabels[key]}
                 onChange={event => setNewLabels(current => ({ ...current, [key]: event.target.value }))}
                 onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void addItem(key); } }}
                 placeholder={`Nouvelle ${taxonomyLabels[key].toLowerCase()}`}
-                className={`min-w-0 flex-1 border p-2 text-xs ${isDayMode ? "border-stone-300 bg-white" : "border-stone-800 bg-stone-950"}`}
+                className={`min-w-0 flex-1 border p-2 text-xs ${isDayMode ? "border-stone-300 bg-white" : "border-line bg-surface"}`}
               />
               <button type="button" onClick={() => void addItem(key)} className="bg-[#C4A77D] px-3 text-black"><Plus className="h-4 w-4" /></button>
             </div>
             <div className="flex flex-wrap gap-2">
               {taxonomy[key].map(item => (
-                <span key={item.id} className={`inline-flex items-center gap-2 border px-3 py-2 text-[10px] ${item.isVisible ? "border-green-500/30 text-green-400" : "border-stone-700 text-stone-500"}`}>
+                <span key={item.id} className={`inline-flex items-center gap-2 border px-3 py-2 text-[10px] ${item.isVisible ? "border-green-500/30 text-green-400" : "border-line text-muted"}`}>
                   {item.label}
                   <button type="button" disabled={isSaving} title={item.isVisible ? "Masquer" : "Afficher"} onClick={() => { void save({ ...taxonomy, [key]: taxonomy[key].map(current => current.id === item.id ? { ...current, isVisible: !current.isVisible } : current) }).catch(() => undefined); }}>
                     {item.isVisible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
@@ -92,7 +92,7 @@ export default function CatalogTaxonomyManager({
                   </button>
                 </span>
               ))}
-              {taxonomy[key].length === 0 && <span className="text-[10px] italic text-stone-500">Aucune valeur</span>}
+              {taxonomy[key].length === 0 && <span className="text-[10px] italic text-muted">Aucune valeur</span>}
             </div>
           </section>
         ))}

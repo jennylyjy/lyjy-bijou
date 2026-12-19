@@ -80,10 +80,10 @@ export default function CalendarConfigurator({
       className={`max-w-md w-full p-6 rounded-2xl border font-sans transition-colors ${
         isDayMode
           ? 'bg-white border-stone-200 text-stone-900 shadow-sm'
-          : 'bg-stone-900 border-stone-800 text-stone-100 shadow-xl'
+          : 'bg-inset border-line text-foreground shadow-xl'
       }`}
     >
-      <h3 className="text-xl font-serif tracking-wide text-[#C4A77D] mb-6">
+      <h3 className="text-xl font-serif tracking-wide text-accent mb-6">
         Personnalisez votre Calendrier
       </h3>
 
@@ -97,7 +97,7 @@ export default function CalendarConfigurator({
         {/* ÉTAPE 1 : SÉLECTION FORMULE */}
         {categoriesToDisplay.length > 0 && (
           <div>
-            <label className={`block text-xs uppercase tracking-wider font-semibold mb-3 ${isDayMode ? 'text-stone-700' : 'text-stone-300'}`}>
+            <label className={`block text-xs uppercase tracking-wider font-semibold mb-3 ${isDayMode ? 'text-stone-700' : 'text-secondary'}`}>
               1. Choisissez votre formule
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -112,14 +112,14 @@ export default function CalendarConfigurator({
                   onClick={() => handleFormuleChange(opt.id)}
                   className={`p-3 text-left border rounded-xl transition-all ${
                     formule === opt.id
-                      ? 'border-[#C4A77D] bg-[#C4A77D]/10 text-[#C4A77D] shadow-sm'
+                      ? 'border-[#C4A77D] bg-[#C4A77D]/10 text-accent shadow-sm'
                       : isDayMode
                       ? 'border-stone-200 bg-stone-50 text-stone-700 hover:border-stone-300'
-                      : 'border-stone-800 bg-black/40 text-stone-400 hover:border-stone-700'
+                      : 'border-line bg-black/40 text-muted hover:border-line'
                   }`}
                 >
                   <div className="font-semibold text-xs">{opt.label}</div>
-                  <div className={`text-[10px] mt-1 ${formule === opt.id ? 'text-[#C4A77D]/80' : 'text-stone-500'}`}>
+                  <div className={`text-[10px] mt-1 ${formule === opt.id ? 'text-[#C4A77D]/80' : 'text-muted'}`}>
                     {opt.desc}
                   </div>
                 </button>
@@ -130,13 +130,13 @@ export default function CalendarConfigurator({
 
         {/* ÉTAPE 2 : SÉLECTION DES CATÉGORIES */}
         {categoriesToDisplay.length > 0 && formule !== 'surprise' && (
-          <div className={`pt-4 border-t ${isDayMode ? 'border-stone-200' : 'border-stone-800'}`}>
-            <label className={`block text-xs uppercase tracking-wider font-semibold mb-1 ${isDayMode ? 'text-stone-700' : 'text-stone-300'}`}>
+          <div className={`pt-4 border-t ${isDayMode ? 'border-stone-200' : 'border-line'}`}>
+            <label className={`block text-xs uppercase tracking-wider font-semibold mb-1 ${isDayMode ? 'text-stone-700' : 'text-secondary'}`}>
               {formule === 'mono' ? '2. Choisissez la catégorie' : '2. Choisissez au moins 2 catégories'}
             </label>
 
             {formule === 'multi' && (
-              <p className="text-xs text-stone-400 mb-2">
+              <p className="text-xs text-muted mb-2">
                 {categories.length < 2
                   ? `Sélectionnez encore ${2 - categories.length} catégorie(s)`
                   : `${categories.length} catégories sélectionnées`}
@@ -156,7 +156,7 @@ export default function CalendarConfigurator({
                         ? 'border-[#C4A77D] bg-[#C4A77D] text-black font-semibold'
                         : isDayMode
                         ? 'border-stone-200 text-stone-700 hover:bg-stone-50'
-                        : 'border-stone-800 text-stone-400 hover:bg-stone-800/50'
+                        : 'border-line text-muted hover:bg-stone-800/50'
                     }`}
                   >
                     {cat.label}
@@ -168,8 +168,8 @@ export default function CalendarConfigurator({
         )}
 
         {/* ÉTAPE 3 : FINITION */}
-        <div className={`pt-4 border-t ${isDayMode ? 'border-stone-200' : 'border-stone-800'}`}>
-          <label className={`block text-xs uppercase tracking-wider font-semibold mb-3 ${isDayMode ? 'text-stone-700' : 'text-stone-300'}`}>
+        <div className={`pt-4 border-t ${isDayMode ? 'border-stone-200' : 'border-line'}`}>
+          <label className={`block text-xs uppercase tracking-wider font-semibold mb-3 ${isDayMode ? 'text-stone-700' : 'text-secondary'}`}>
             {formule === 'surprise' ? '2. Finition souhaitée' : '3. Finition souhaitée'}
           </label>
           <div className="flex gap-2">
@@ -183,7 +183,7 @@ export default function CalendarConfigurator({
                     ? 'border-[#C4A77D] bg-[#C4A77D] text-black font-semibold'
                     : isDayMode
                     ? 'border-stone-200 text-stone-600 hover:bg-stone-50'
-                    : 'border-stone-800 text-stone-400 hover:bg-stone-800/50'
+                    : 'border-line text-muted hover:bg-stone-800/50'
                 }`}
               >
                 {f.label}
@@ -199,7 +199,7 @@ export default function CalendarConfigurator({
           className={`w-full py-3.5 text-center font-medium text-xs uppercase tracking-widest rounded-xl transition-all ${
             isValid()
               ? 'bg-[#C4A77D] hover:bg-[#b0936a] text-black shadow-md cursor-pointer'
-              : 'bg-stone-800 text-stone-600 cursor-not-allowed border border-stone-800'
+              : 'bg-stone-800 text-stone-600 cursor-not-allowed border border-line'
           }`}
         >
           {isValid() ? 'Ajouter au panier' : 'Complétez votre choix'}

@@ -1,5 +1,5 @@
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
+import { createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 
 export interface CustomerProfile {
@@ -61,17 +61,12 @@ export async function registerCustomer(data: Omit<CustomerProfile, "uid">, passw
   await setDoc(doc(db, "users", credential.user.uid), { ...profile, createdAt: new Date().toISOString() });
   const inviteToken = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("invite") : null;
   if (inviteToken) {
-    const pendingRef = doc(db, "pendingCustomers", inviteToken);
-    const pending = await getDoc(pendingRef);
-    if (pending.exists() && String(pending.data().email || "").toLowerCase() === profile.email) {
-      await updateDoc(doc(db, "users", credential.user.uid), {
-        loyaltyPoints: Number(pending.data().loyaltyPoints) || 0,
-        createdFromCashier: true,
-      });
-      await deleteDoc(pendingRef);
-    }
+    const token = await credential.user.getIdToken();
+    const response = await fetch("/api/account/activate", {method:"POST", headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({invite:inviteToken})});
+    if (!response.ok) throw new Error("Impossible de rattacher l’invitation.");
   }
-  storeSafeProfile(profile);
+  await sendEmailVerification(credential.user).catch(() => undefined);
+  localStorage.removeItem("lyjy_current_user");
   await signOut(auth);
   return profile;
 }
@@ -83,11 +78,14 @@ export async function loginCustomer(email: string, password: string) {
     await credential.user.reload();
     const snapshot = await getDoc(doc(db, "users", credential.user.uid));
     const profile = normalizeProfile(credential.user.uid, snapshot.exists() ? snapshot.data() : {}, credential.user.email || normalizedEmail);
-    if (!snapshot.exists() || !snapshot.data()?.referralCode) await setDoc(doc(db, "users", credential.user.uid), { ...profile, referralCode: profile.referralCode, referralUses: Number(snapshot.data()?.referralUses) || 0 }, { merge: true });
+    if (!snapshot.exists()) await setDoc(doc(db, "users", credential.user.uid), profile);
+    else if (!snapshot.data()?.referralCode) await setDoc(doc(db, "users", credential.user.uid), { referralCode: profile.referralCode }, { merge: true });
     if (!profile.welcomeEmailSent) {
-      await fetch("/api/welcome-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: profile.email, firstName: profile.firstName }) }).catch(() => undefined);
-      profile.welcomeEmailSent = true;
-      await setDoc(doc(db, "users", credential.user.uid), { welcomeEmailSent: true }, { merge: true });
+      const delivery = await fetch("/api/welcome-email", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + await credential.user.getIdToken() }, body: JSON.stringify({ email: profile.email, firstName: profile.firstName }) }).catch(() => undefined);
+      if (delivery?.ok) {
+        profile.welcomeEmailSent = true;
+        await setDoc(doc(db, "users", credential.user.uid), { welcomeEmailSent: true }, { merge: true });
+      }
     }
     storeSafeProfile(profile);
     removeMigratedLegacyUser(normalizedEmail);

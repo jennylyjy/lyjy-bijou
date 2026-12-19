@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { collection, doc, onSnapshot, query, runTransaction, serverTimestamp, where } from "firebase/firestore";
 import { Gift, Lock, Snowflake } from "lucide-react";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 
 interface Reward {
   day: number;
@@ -127,7 +127,7 @@ export default function VirtualAdventCalendar({ userEmail, isDayMode }: { userEm
   ), []);
 
   useEffect(() => onSnapshot(
-    query(collection(db, "virtualAdventClaims"), where("userEmail", "==", userEmail.toLowerCase())),
+    query(collection(db, "virtualAdventClaims"), where("userId", "==", auth.currentUser?.uid || "")),
     snapshot => setClaims(snapshot.docs.map(claimDoc => claimDoc.data() as Claim))
   ), [userEmail]);
 
@@ -140,7 +140,7 @@ export default function VirtualAdventCalendar({ userEmail, isDayMode }: { userEm
     .find(item => item.isActive && today >= item.startDate && today <= item.endDate);
 
   if (!calendar) {
-    return <p className="text-xs text-stone-500">Aucun calendrier virtuel n&apos;est disponible actuellement.</p>;
+    return <p className="text-xs text-muted">Aucun calendrier virtuel n&apos;est disponible actuellement.</p>;
   }
 
   const revealReward = async (reward: Reward) => {
@@ -150,7 +150,9 @@ export default function VirtualAdventCalendar({ userEmail, isDayMode }: { userEm
       throw new Error("Case verrouillée");
     }
 
-    const claimId = `${calendar.id}_${encodeURIComponent(userEmail.toLowerCase())}_${reward.day}`;
+    if (!auth.currentUser) return;
+    const uid = auth.currentUser.uid;
+    const claimId = `${uid}_${calendar.id}_${reward.day}`;
     const claimRef = doc(db, "virtualAdventClaims", claimId);
     await runTransaction(db, async transaction => {
       const existingClaim = await transaction.get(claimRef);
@@ -158,6 +160,7 @@ export default function VirtualAdventCalendar({ userEmail, isDayMode }: { userEm
 
       transaction.set(claimRef, {
         calendarId: calendar.id,
+        userId: uid,
         userEmail: userEmail.toLowerCase(),
         day: reward.day,
         code: reward.code,
@@ -172,10 +175,10 @@ export default function VirtualAdventCalendar({ userEmail, isDayMode }: { userEm
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-serif text-xl tracking-[0.2em] text-[#C4A77D] flex items-center gap-2">
+        <h2 className="font-serif text-xl tracking-[0.2em] text-accent flex items-center gap-2">
           <Gift className="w-5 h-5" /> {calendar.title}
         </h2>
-        <p className="mt-2 text-xs text-stone-500">
+        <p className="mt-2 text-xs text-muted">
           Grattez uniquement la case du jour. Une case oubliée ne peut pas être récupérée le lendemain.
         </p>
       </div>
@@ -198,10 +201,10 @@ export default function VirtualAdventCalendar({ userEmail, isDayMode }: { userEm
                   ? "border-green-500/40 bg-green-500/10"
                   : isToday
                     ? "border-[#C4A77D] bg-[#C4A77D]/10"
-                    : isDayMode ? "border-stone-300 bg-white" : "border-stone-800 bg-black"
+                    : isDayMode ? "border-stone-300 bg-white" : "border-line bg-background"
               }`}
             >
-              <span className="absolute left-2 top-2 font-serif text-lg text-[#C4A77D]">{reward.day}</span>
+              <span className="absolute left-2 top-2 font-serif text-lg text-accent">{reward.day}</span>
 
               {claim ? (
                 <>
@@ -209,21 +212,21 @@ export default function VirtualAdventCalendar({ userEmail, isDayMode }: { userEm
                   <span className="text-xs text-green-400">
                     {claim.discountValue}{claim.discountType === "percent" ? "%" : " €"} de réduction
                   </span>
-                  <strong className="mt-2 font-mono text-sm text-[#C4A77D]">{claim.code}</strong>
+                  <strong className="mt-2 font-mono text-sm text-accent">{claim.code}</strong>
                   {(claim.minimumAmount || 0) > 0 && (
-                    <span className="mt-1 text-[9px] text-stone-500">Dès {claim.minimumAmount} €</span>
+                    <span className="mt-1 text-[9px] text-muted">Dès {claim.minimumAmount} €</span>
                   )}
                 </>
               ) : isToday ? (
                 <>
-                  <Snowflake className="h-6 w-6 text-[#C4A77D]" />
-                  <span className="mt-2 text-[10px] uppercase tracking-wider text-[#C4A77D]">Case du jour</span>
+                  <Snowflake className="h-6 w-6 text-accent" />
+                  <span className="mt-2 text-[10px] uppercase tracking-wider text-accent">Case du jour</span>
                   <ScratchSurface onReveal={() => revealReward(reward)} />
                 </>
               ) : (
                 <>
-                  <Lock className="mb-2 h-5 w-5 text-stone-500" />
-                  <span className="text-[10px] uppercase tracking-wider text-stone-500">
+                  <Lock className="mb-2 h-5 w-5 text-muted" />
+                  <span className="text-[10px] uppercase tracking-wider text-muted">
                     {isMissed ? "Case manquée" : isFuture ? "Bientôt" : "Indisponible"}
                   </span>
                   <span className="mt-1 text-[9px] text-stone-600">{new Date(`${dateKey}T12:00:00`).toLocaleDateString("fr-FR")}</span>

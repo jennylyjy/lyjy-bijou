@@ -12,6 +12,8 @@ export async function POST(request: Request) {
   const subject = body.type === "claim" ? `Réclamation commande ${body.orderNumber}` : `Contact de ${body.firstName} ${body.lastName}`;
   try {
     try { await getAdminDb().collection("contactMessages").add({ type: body.type, firstName: body.firstName, lastName: body.lastName, email: body.email, orderNumber: body.orderNumber || "", message: body.message, status: "unread", createdAt: new Date().toISOString() }); } catch (storageError) { console.error("Impossible d'enregistrer le message de contact", storageError); }
-    await new Resend(key).emails.send({ from: process.env.RESEND_FROM_EMAIL || "LYJY <onboarding@resend.dev>", to, replyTo: body.email, subject, text: `Nom : ${body.firstName} ${body.lastName}\nE-mail : ${body.email}\n${body.orderNumber ? `Commande : ${body.orderNumber}\n` : ""}\n${body.message}\n\nCordialement,\nVotre conseillère LYJY\nLYJY Atelier Bijoux · 85130 Tiffauges\ncontact-lyjy@lyjy.fr` }); return NextResponse.json({ ok: true });
+    const { error } = await new Resend(key).emails.send({ from: process.env.RESEND_FROM_EMAIL || "LYJY <onboarding@resend.dev>", to, replyTo: body.email, subject, text: `Nom : ${body.firstName} ${body.lastName}\nE-mail : ${body.email}\n${body.orderNumber ? `Commande : ${body.orderNumber}\n` : ""}\n${body.message}\n\nCordialement,\nVotre conseillère LYJY\nLYJY Atelier Bijoux · 85130 Tiffauges\ncontact-lyjy@lyjy.fr` });
+    if (error) return NextResponse.json({ error: "Envoi impossible" }, { status: 502 });
+    return NextResponse.json({ ok: true });
   } catch { return NextResponse.json({ error: "Envoi impossible" }, { status: 502 }); }
 }

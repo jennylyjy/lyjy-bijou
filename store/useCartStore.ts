@@ -7,11 +7,21 @@ export interface CartItem {
   quantity: number;
   image: string;
   stock?: number;
+  weight?: number;
   options?: {
     formule?: string;
     finition?: string;
     categories?: string[];
-    [key: string]: any;
+    variant?: string;
+    giftCard?: boolean;
+    amount?: number;
+    deliveryType?: "virtual" | "physical";
+    recipientName?: string;
+    recipientEmail?: string;
+    senderName?: string;
+    message?: string;
+    shippingAddress?: { street?: string; complement?: string; postalCode?: string; city?: string; country?: string };
+    [key: string]: unknown;
   };
 }
 
@@ -51,11 +61,14 @@ export const useCartStore = create<CartState>()((set, get) => ({
   syncCart: () => {
     const key = getStorageKey();
     const data = localStorage.getItem(key);
-    const parsed = data ? JSON.parse(data) : [];
-
-    set({
-      items: Array.isArray(parsed) ? parsed : [],
-    });
+    try {
+      const parsed: unknown = JSON.parse(data || "[]");
+      const items = Array.isArray(parsed) ? parsed.filter(item =>
+        item && (typeof item.id === "string" || typeof item.id === "number") &&
+        Number.isFinite(item.price) && item.price >= 0 &&
+        Number.isSafeInteger(item.quantity) && item.quantity > 0) : [];
+      set({ items });
+    } catch { set({ items: [] }); }
   },
 
   addItem: (item) => {
@@ -69,6 +82,8 @@ export const useCartStore = create<CartState>()((set, get) => ({
       return sameId && sameOptions;
     });
 
+    const limit = item.stock ?? 99;
+    if (!Number.isSafeInteger(item.quantity) || item.quantity < 1 || limit <= 0) return;
     let updated: CartItem[];
 
     if (existingIndex > -1) {
@@ -76,12 +91,12 @@ export const useCartStore = create<CartState>()((set, get) => ({
         idx === existingIndex
           ? {
               ...i,
-              quantity: i.quantity + item.quantity,
+              quantity: Math.min(limit, i.quantity + item.quantity),
             }
           : i,
       );
     } else {
-      updated = [...current, item];
+      updated = [...current, { ...item, quantity: Math.min(limit, item.quantity) }];
     }
 
     localStorage.setItem(
@@ -98,7 +113,6 @@ export const useCartStore = create<CartState>()((set, get) => ({
 
     const updated = current.filter((item) => {
       if (item.id !== id) return true;
-      if (options === undefined) return false;
       return JSON.stringify(item.options || {}) !== JSON.stringify(options || {});
     });
 
@@ -112,6 +126,7 @@ export const useCartStore = create<CartState>()((set, get) => ({
 
   updateQuantity: (id, quantity, options) => {
     const key = getStorageKey();
+    if (!Number.isFinite(quantity)) return;
     const updated = get().items.map(item => item.id === id && JSON.stringify(item.options || {}) === JSON.stringify(options || {}) ? { ...item, quantity: Math.min(Math.max(1, Math.floor(quantity)), item.stock || 99) } : item);
     localStorage.setItem(key, JSON.stringify(updated));
     set({ items: updated });

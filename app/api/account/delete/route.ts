@@ -1,3 +1,4 @@
+import { sendAccountDeletedEmail } from "@/lib/accountDeletedEmail";
 import { NextResponse } from "next/server";
 import { getAdminAuth, getAdminDb } from "@/lib/firebaseAdmin";
 
@@ -13,6 +14,7 @@ export async function POST(request: Request) {
     }
     await getAdminDb().collection("users").doc(decoded.uid).delete();
     await adminAuth.deleteUser(decoded.uid);
+    await sendAccountDeletedEmail(body.email).catch(() => console.error("Confirmation de suppression non envoyée."));
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "Suppression impossible" }, { status: 500 });

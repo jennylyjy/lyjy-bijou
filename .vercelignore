@@ -1,0 +1,9 @@
+.git
+.next
+.vercel
+.env*
+node_modules
+dist
+release
+electron
+*.tsbuildinfo

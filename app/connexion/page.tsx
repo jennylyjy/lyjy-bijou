@@ -30,12 +30,14 @@ export default function LoginPage() {
       if (guestCart) {
         const userData = JSON.parse(localStorage.getItem("lyjy_current_user") || "{}");
         const userKey = userData.email ? `lyjy_cart_${userData.email}` : "";
-        if (userKey && !localStorage.getItem(userKey)) localStorage.setItem(userKey, guestCart);
-        localStorage.removeItem("lyjy_cart_guest");
+        if (userKey && !localStorage.getItem(userKey)) {
+          localStorage.setItem(userKey, guestCart);
+          localStorage.removeItem("lyjy_cart_guest");
+        }
       }
       useCartStore.getState().syncCart();
       const returnTo = new URLSearchParams(window.location.search).get("returnTo");
-      router.push(returnTo || "/mon-compte");
+      router.push(returnTo === "/panier" ? "/panier" : "/mon-compte");
     } catch {
       setError("E-mail ou mot de passe incorrect, ou compte inexistant.");
     } finally {
@@ -47,29 +49,29 @@ export default function LoginPage() {
     <main
       className={`min-h-screen flex flex-col font-sans px-6 py-6 md:px-16 transition-colors duration-500 ${
         isDayMode
-          ? "bg-[#F9F8F6] text-stone-900"
-          : "bg-black text-stone-200"
+          ? "bg-background text-stone-900"
+          : "bg-background text-foreground"
       }`}
     >
       <header
         className={`flex items-center justify-between border-b pb-6 mb-10 transition-colors duration-500 ${
           isDayMode
             ? "border-stone-200"
-            : "border-stone-900"
+            : "border-line"
         }`}
       >
         <Link
           href="/"
           className={`flex items-center gap-2 text-xs tracking-widest uppercase transition-colors ${
             isDayMode
-              ? "text-stone-600 hover:text-[#C4A77D]"
-              : "text-stone-400 hover:text-[#C4A77D]"
+              ? "text-stone-600 hover:text-accent"
+              : "text-muted hover:text-accent"
           }`}
         >
           Accueil
         </Link>
 
-        <h1 className="text-lg font-serif tracking-[0.2em] text-[#C4A77D]">
+        <h1 className="text-lg font-serif tracking-[0.2em] text-accent">
           Espace Client
         </h1>
 
@@ -79,9 +81,9 @@ export default function LoginPage() {
           className="flex items-center gap-2 cursor-pointer group focus:outline-none text-xs tracking-[0.2em] uppercase font-light"
         >
           {isDayMode ? (
-            <Moon className="w-4 h-4 text-stone-700 group-hover:text-[#C4A77D] transition-colors" />
+            <Moon className="w-4 h-4 text-stone-700 group-hover:text-accent transition-colors" />
           ) : (
-            <Sun className="w-4 h-4 text-yellow-500 group-hover:text-[#C4A77D] transition-colors" />
+            <Sun className="w-4 h-4 text-yellow-500 group-hover:text-accent transition-colors" />
           )}
 
           <span
@@ -101,15 +103,15 @@ export default function LoginPage() {
           className={`p-8 md:p-12 border max-w-md w-full space-y-8 transition-colors duration-500 ${
             isDayMode
               ? "bg-stone-100 border-stone-200 shadow-sm"
-              : "bg-stone-950 border-stone-900"
+              : "bg-surface border-line"
           }`}
         >
           <div className="text-center space-y-2">
-            <h2 className="font-serif text-xl tracking-[0.2em] text-[#C4A77D]">
+            <h2 className="font-serif text-xl tracking-[0.2em] text-accent">
               CONNEXION
             </h2>
 
-            <p className="text-xs text-stone-500 tracking-wider">
+            <p className="text-xs text-muted tracking-wider">
               Accédez à votre historique et suivi de commandes
             </p>
           </div>
@@ -125,7 +127,7 @@ export default function LoginPage() {
             className="space-y-6"
           >
             <div className="space-y-2">
-              <label className="block text-xs tracking-widest uppercase text-stone-500">
+              <label className="block text-xs tracking-widest uppercase text-muted">
                 Adresse e-mail
               </label>
 
@@ -139,13 +141,13 @@ export default function LoginPage() {
                 className={`w-full p-3 text-sm border focus:outline-none focus:border-[#C4A77D] transition-colors ${
                   isDayMode
                     ? "bg-white border-stone-300 text-stone-900"
-                    : "bg-black border-stone-800 text-stone-100"
+                    : "bg-background border-line text-foreground"
                 }`}
               />
             </div>
 
             <div className="space-y-2">
-              <label className="block text-xs tracking-widest uppercase text-stone-500">
+              <label className="block text-xs tracking-widest uppercase text-muted">
                 Mot de passe
               </label>
 
@@ -159,7 +161,7 @@ export default function LoginPage() {
                 className={`w-full p-3 text-sm border focus:outline-none focus:border-[#C4A77D] transition-colors ${
                   isDayMode
                     ? "bg-white border-stone-300 text-stone-900"
-                    : "bg-black border-stone-800 text-stone-100"
+                    : "bg-background border-line text-foreground"
                 }`}
               />
             </div>
@@ -174,11 +176,11 @@ export default function LoginPage() {
           </form>
 
           <div className="text-center pt-4 border-t border-stone-900/50">
-            <p className="text-xs text-stone-500 tracking-wider">
+            <p className="text-xs text-muted tracking-wider">
               Pas encore de compte ?{" "}
               <Link
                 href="/inscription"
-                className="text-[#C4A77D] hover:underline uppercase tracking-widest ml-1"
+                className="text-accent hover:underline uppercase tracking-widest ml-1"
               >
                 S&apos;inscrire
               </Link>
