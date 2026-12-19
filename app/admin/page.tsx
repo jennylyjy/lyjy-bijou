@@ -1,4 +1,5 @@
 "use client";
+import ParcelTracking from "../components/ParcelTracking";
 import NextImage from "next/image";
 
 import { Fragment, useState, useEffect } from "react";
@@ -3546,11 +3547,7 @@ function AdminPage() {
                   <p className="mt-2 text-muted">
                     <strong>Adresse :</strong> {typeof selectedOrderDetails.address === "string" ? selectedOrderDetails.address : [selectedOrderDetails.address?.street, selectedOrderDetails.address?.postalCode, selectedOrderDetails.address?.city].filter(Boolean).join(", ") || "N/A"}
                   </p>
-                  {selectedOrderDetails.carrier && selectedOrderDetails.trackingNumber && (
-                    <p className="mt-2 text-accent">
-                      <strong>Suivi :</strong> {selectedOrderDetails.carrier} - {selectedOrderDetails.trackingNumber}
-                    </p>
-                  )}
+                  {selectedOrderDetails.trackingNumber && <ParcelTracking key={selectedOrderDetails.docId + ":" + selectedOrderDetails.trackingNumber} orderId={selectedOrderDetails.docId} carrier={selectedOrderDetails.carrier} number={selectedOrderDetails.trackingNumber} />}
                   {selectedOrderDetails.shipping?.methodName && (
                     <p className="mt-2 text-accent"><strong>Livraison :</strong> {selectedOrderDetails.shipping.methodName} — {selectedOrderDetails.shipping.servicePointId ? "Point relais" : "Domicile"}</p>
                   )}

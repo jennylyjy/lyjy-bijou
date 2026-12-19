@@ -1,4 +1,5 @@
 "use client";
+import ParcelTracking from "../components/ParcelTracking";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -12,7 +13,6 @@ import {
   MapPin,
   LogOut,
   Check,
-  Truck,
   Gift,
 } from "lucide-react";
 import { useThemeStore } from "../../store/useThemeStore";
@@ -229,14 +229,6 @@ export default function AccountPage() {
       default:
         return status;
     }
-  };
-
-  const getTrackingUrl = (order: AccountOrder) => {
-    const tracking = encodeURIComponent(String(order.trackingNumber || ""));
-    if (!tracking) return "";
-    if (String(order.carrier || "").toLowerCase().includes("mondial")) return `https://www.mondialrelay.fr/suivi-de-colis/?NumeroExpedition=${tracking}`;
-    if (String(order.carrier || "").toLowerCase().includes("chronopost")) return `https://www.chronopost.fr/tracking-no-carte/suivi-page?listeNumeropiece=${tracking}`;
-    return `https://www.laposte.fr/outils/suivre-vos-envois?code=${tracking}`;
   };
 
   if (!currentUser) return <main className="grid min-h-screen place-content-center px-6 text-muted" role="status">{successMessage || "Chargement de votre compte…"}</main>;
@@ -489,15 +481,7 @@ export default function AccountPage() {
                           </span>
                         </p>
 
-                        {order.trackingNumber && (
-                          <div className="p-2 bg-green-500/10 border border-green-500/20 text-green-400 flex items-center gap-2">
-                            <Truck className="w-4 h-4" />
-                            <span>
-                              N° de suivi {order.carrier || "transporteur"} :{" "}
-                              <a href={getTrackingUrl(order)} target="_blank" rel="noreferrer" className="underline"><strong>{order.trackingNumber}</strong></a>
-                            </span>
-                          </div>
-                        )}
+                        {order.trackingNumber && <ParcelTracking key={order.id + ":" + order.trackingNumber} orderId={order.id} carrier={order.carrier} number={order.trackingNumber} />}
 
                         <div className="grid grid-cols-4 gap-1 pt-2 text-[10px] uppercase tracking-wider">
                           {["preparing", "ready", "sent", "delivered"].map((step) => {
