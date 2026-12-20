@@ -43,8 +43,18 @@ export default function ParcelTracking({ orderId, carrier = "", number }: {
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
         body: JSON.stringify({ orderId }),
       });
-      if (!response.ok) throw new Error();
-      setData(await response.json());
+      const result = await response.json();
+      if (!response.ok) {
+        const messages: Record<string, string> = {
+          POSTAL_AUTH: "La Poste refuse la clé de production (401). Vérifiez la clé de cette application et son abonnement à Suivi V2.",
+          POSTAL_ACCESS: "La Poste refuse l’accès au suivi (403). Vérifiez les droits et l’abonnement Suivi V2 de l’application.",
+          POSTAL_LIMIT: "Le quota de suivi La Poste est atteint. Réessayez plus tard.",
+        };
+        setData(undefined);
+        setError(messages[result.code] || "Suivi indisponible pour le moment. Réessayez plus tard.");
+        return;
+      }
+      setData(result);
     } catch {
       setError("Suivi indisponible pour le moment. Réessayez plus tard.");
     } finally {

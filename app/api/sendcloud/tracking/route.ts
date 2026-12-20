@@ -1,8 +1,8 @@
 import { requestUser, getAdminDb } from "../../../../lib/firebaseAdmin";
 import { hasAdminAccess } from "../../../../lib/adminAuthorization";
 
-async function postalTracking(number: string, carrier: string) {
-  const key = process.env.LAPOSTE_API_KEY;
+async function postalTracking(number: string, carrier: string, admin: boolean) {
+  const key = process.env.LAPOSTE_API_KEY?.trim();
   if (!key || !/colissimo|chronopost|la\s*poste|lettre suivie/i.test(carrier)) return null;
   try {
     const response = await fetch(`https://api.laposte.fr/suivi/v2/idships/${number}?lang=fr_FR`, {
@@ -11,6 +11,11 @@ async function postalTracking(number: string, carrier: string) {
       signal: AbortSignal.timeout(6000),
     });
     if (response.status === 404) return null;
+    if ([401, 403, 429].includes(response.status)) {
+      console.warn("Postal tracking request rejected", { status: response.status });
+      const code = response.status === 401 ? "POSTAL_AUTH" : response.status === 403 ? "POSTAL_ACCESS" : "POSTAL_LIMIT";
+      return Response.json(admin ? { code } : {}, { status: 502 });
+    }
     if (!response.ok) return Response.json({}, { status: 502 });
     const data = await response.json();
     if (data.returnCode === 104 || data.returnCode === "104") return null;
@@ -45,7 +50,7 @@ export async function POST(request: Request) {
 
     const number = String(order.trackingNumber || "").replace(/\s/g, "");
     if (!/^[a-zA-Z0-9_-]{1,100}$/.test(number)) return Response.json({}, { status: 422 });
-    const fallback = () => postalTracking(number, String(order.carrier || ""));
+    const fallback = () => postalTracking(number, String(order.carrier || ""), hasAdminAccess(user));
     const { SENDCLOUD_PUBLIC_KEY: key, SENDCLOUD_SECRET_KEY: secret } = process.env;
     if (!key || !secret) return await fallback() ?? Response.json({}, { status: 503 });
 
