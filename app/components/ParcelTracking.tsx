@@ -6,6 +6,7 @@ import { auth } from "../../lib/firebase";
 
 type Tracking = {
   expected?: string;
+  notFound?: boolean;
   events: { date: string; phase: string; description: string; issue: boolean; carrier: boolean }[];
 };
 
@@ -63,7 +64,7 @@ export default function ParcelTracking({ orderId, carrier = "", number }: {
       </div>
       <div aria-live="polite">
         {error && <p className="mt-2">{error}</p>}
-        {data && !data.events.length && <p className="mt-2">Aucune étape disponible dans Sendcloud pour ce colis.</p>}
+        {data && !data.events.length && <p className="mt-2">{data.notFound ? "Numéro introuvable dans Sendcloud." : "Aucune étape transmise pour le moment."}{url && " Consultez le suivi du transporteur ci-dessous."}</p>}
         {data?.expected && data.events[0]?.phase !== "delivered" && (
           <p className="mt-3">Livraison estimée le {new Date(data.expected).toLocaleDateString("fr-FR", { timeZone: "UTC" })}</p>
         )}
