@@ -277,6 +277,14 @@ async function adminPost(url: string, init: RequestInit) {
   return fetch(url, { ...init, headers });
 }
 
+  const getOrderDateMs = (order: AdminOrder) => {
+    const value = order?.createdAt || order?.date;
+    if (typeof value === "object" && value?.toDate) return value.toDate().getTime();
+    if (typeof value === "object" && typeof value?.seconds === "number") return value.seconds * 1000;
+    const parsed = new Date(typeof value === "string" ? value : 0).getTime();
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+
 function AdminPage() {
   const { isDayMode, toggleDayMode } = useThemeStore();
 
@@ -295,6 +303,7 @@ function AdminPage() {
   const [users, setUsers] = useState<Customer[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [articles, setArticles] = useState<CatalogArticle[]>([]);
+  const [dashboardSync, setDashboardSync] = useState({ stock: "loading", orders: "loading" });
   const [coupons, setCoupons] = useState<Coupon[]>([]);
   const [giftCards, setGiftCards] = useState<GiftCard[]>([]);
   const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
@@ -483,7 +492,7 @@ function AdminPage() {
   useEffect(() => {
     if (!currentUser || !adminAllowed) return;
     return onSnapshot(doc(db, "settings", "statistics"), snapshot => {
-      if (snapshot.exists()) setStatsSince(Number(snapshot.data().since) || 0);
+      setStatsSince(snapshot.exists() ? Number(snapshot.data().since) || 0 : 0);
     });
   }, [currentUser, adminAllowed]);
   useEffect(() => {
@@ -504,15 +513,18 @@ function AdminPage() {
   useEffect(() => {
     if (!currentUser || !adminAllowed) return;
 
-    const unsubArticles = onSnapshot(collection(db, "articles"), (snapshot) => {
+    const unsubArticles = onSnapshot(collection(db, "articles"), { includeMetadataChanges: true }, (snapshot) => {
       const list = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }) as CatalogArticle);
       setArticles(list);
-    });
+      setDashboardSync(previous => ({ ...previous, stock: snapshot.metadata.fromCache ? "cache" : "live" }));
+    }, () => setDashboardSync(previous => ({ ...previous, stock: "error" })));
 
-    const qOrders = query(collection(db, "orders"), orderBy("createdAt", "desc"));
-    const unsubOrders = onSnapshot(qOrders, (snapshot) => {
-      setOrders(snapshot.docs.map(record => ({ ...record.data(), docId: record.id }) as AdminOrder));
-    }, () => setSuccessMessage("Impossible de charger les commandes."));
+    // Include legacy orders without createdAt. Firestore orderBy excludes missing fields.
+    const qOrders = collection(db, "orders");
+    const unsubOrders = onSnapshot(qOrders, { includeMetadataChanges: true }, (snapshot) => {
+      setOrders(snapshot.docs.map(record => ({ ...record.data(), docId: record.id }) as AdminOrder).sort((a, b) => getOrderDateMs(b) - getOrderDateMs(a)));
+      setDashboardSync(previous => ({ ...previous, orders: snapshot.metadata.fromCache ? "cache" : "live" }));
+    }, () => setDashboardSync(previous => ({ ...previous, orders: "error" })));
 
     const unsubUsers = onSnapshot(collection(db, "users"), (snapshot) => {
       setUsers(snapshot.docs.map(record => ({ ...record.data(), id: record.id }) as Customer));
@@ -610,13 +622,6 @@ function AdminPage() {
     }
   };
 
-  const getOrderDateMs = (order: AdminOrder) => {
-    const value = order?.createdAt || order?.date;
-    if (typeof value === "object" && value?.toDate) return value.toDate().getTime();
-    if (typeof value === "object" && typeof value?.seconds === "number") return value.seconds * 1000;
-    const parsed = new Date(typeof value === "string" ? value : 0).getTime();
-    return Number.isFinite(parsed) ? parsed : 0;
-  };
   const renderCashSaleRow = (sale: AdminOrder) => {
     const escape = (value: unknown) => escapeExternalHtml(String(value ?? ""));
     const time = getOrderDateMs(sale);
@@ -625,7 +630,7 @@ function AdminPage() {
   };
 
   const visibleStatsOrders = orders.filter(o =>
-    o.status !== "cancelled" && (!statsSince || getOrderDateMs(o) >= statsSince)
+    !["cancelled", "cancel"].includes(o.status || "") && (!statsSince || getOrderDateMs(o) >= statsSince)
   );
   const onlineOrders = orders.filter(o => o.source !== "caisse");
   const clientEmailsFromOrders = Array.from(new Set([
@@ -645,10 +650,6 @@ function AdminPage() {
     }
     return Math.max(0, Number(article.quantity) || 0);
   };
-  const lowStockArticles = articles.filter(article => {
-    const stock = getArticleStock(article);
-    return article.isAvailable !== false && !article.isCustomGiftCard && stock > 0 && stock <= lowStockThreshold;
-  });
   const adventArticles = articles.filter(a => a.isAdvent || a.category === "calendrier-avent");
   const adventCategoryAvailability = catalogTaxonomy.categories
     .filter(item => item.isVisible && item.id !== "calendrier-avent")
@@ -1503,18 +1504,12 @@ function AdminPage() {
   const stockArticles = articles.filter((article) => !article.isCustomGiftCard && !article.isAdvent && article.category !== "calendrier-avent");
   const inventoryRows = stockArticles.flatMap<InventoryRow>((article: CatalogArticle) => Array.isArray(article.variants) && article.variants.length ? article.variants.map((variant: CatalogVariant, index: number) => ({ key: `${article.id}:${index}`, article, variant, index, title: `${article.title} · ${variant.label || variant.name || ("Variante " + (index + 1))}`, ref: variant.ref || `${article.ref || ""}${String(index + 1).padStart(2, "0")}`, quantity: Math.max(0, Number(variant.quantity) || 0), price: Number(article.finalPrice ?? article.price) || 0 })) : [{ key: article.id, article, variant: null, index: -1, title: article.title, ref: article.ref || "", quantity: Math.max(0, Number(article.quantity) || 0), price: Number(article.finalPrice ?? article.price) || 0 }]);
   const filteredInventoryRows = inventoryRows.filter((row: InventoryRow) => !inventorySearch.trim() || `${row.title} ${row.ref}`.toLowerCase().includes(inventorySearch.trim().toLowerCase()));
-  const totalStockQuantity = stockArticles.reduce((total, article) => total + (
-    Array.isArray(article.variants) && article.variants.length > 0
-      ? article.variants.filter((variant: CatalogVariant) => variant.isAvailable !== false).reduce((sum: number, variant: CatalogVariant) => sum + Math.max(0, Number(variant.quantity) || 0), 0)
-      : Math.max(0, Number(article.quantity) || 0)
-  ), 0);
-  const totalStockValue = stockArticles.reduce((total, article) => {
-    const price = Number(article.finalPrice ?? article.price) || 0;
-    const quantity = Array.isArray(article.variants) && article.variants.length > 0
-      ? article.variants.filter((variant: CatalogVariant) => variant.isAvailable !== false).reduce((sum: number, variant: CatalogVariant) => sum + Math.max(0, Number(variant.quantity) || 0), 0)
-      : Math.max(0, Number(article.quantity) || 0);
-    return total + price * quantity;
-  }, 0);
+  const totalStockQuantity = inventoryRows.reduce((total, row) => total + row.quantity, 0);
+  const totalStockValue = inventoryRows.reduce((total, row) => total + row.price * row.quantity, 0);
+  const lowStockArticles = stockArticles.filter(article => {
+    const stock = inventoryRows.filter(row => row.article.id === article.id).reduce((total, row) => total + row.quantity, 0);
+    return stock > 0 && stock <= lowStockThreshold;
+  });
   const cashProducts = articles.filter((article) => article.isAvailable !== false && !article.isCustomGiftCard && !article.isAdvent && article.category !== "calendrier-avent" && getArticleStock(article) > 0 && (cashCategory === "all" || article.category === cashCategory) && (`${article.title || ""} ${article.ref || ""}`).toLowerCase().includes(cashSearch.trim().toLowerCase()));
   const cashGrossTotal = cashCart.reduce((total, item) => total + item.price * item.quantity, 0);
   const cashLoyaltyDiscount = Math.min(cashGrossTotal, Math.max(0, Number(cashLoyaltyPointsUsed) || 0) * 0.01);
@@ -1882,6 +1877,16 @@ function AdminPage() {
 
       <div className="max-w-5xl mx-auto w-full space-y-6">
 
+        <div className="text-xs text-muted" role="status" aria-live="polite">
+          {Object.values(dashboardSync).includes("error")
+            ? "Synchronisation interrompue. Les compteurs peuvent être anciens. Rechargez la page."
+            : Object.values(dashboardSync).includes("loading")
+              ? "Chargement des commandes et du stock…"
+              : Object.values(dashboardSync).includes("cache")
+                ? "Données locales affichées. Connexion au serveur en cours…"
+                : "Commandes et stock synchronisés en direct."}
+          <span className="block mt-1">Commandes du site et de la caisse{statsSince ? " depuis le " + new Date(statsSince).toLocaleString("fr-FR") : " depuis le début"}. Stock physique de l’inventaire, articles masqués compris.</span>
+        </div>
         {/* DASHBOARD STATISTIQUES (KPIs) */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
           <div className={`p-5 border space-y-2 ${isDayMode ? "bg-white border-stone-200" : "bg-surface border-line"}`}>
@@ -1914,7 +1919,7 @@ function AdminPage() {
               <Package className="w-4 h-4 text-accent" />
             </div>
             <p className="text-2xl font-serif text-accent">{totalStockQuantity}</p>
-            <p className="text-[10px] uppercase tracking-widest text-muted">article(s) disponible(s)</p>
+            <p className="text-[10px] uppercase tracking-widest text-muted">pièce(s) en stock</p>
           </div>
 
           <div className={`p-5 border space-y-2 ${isDayMode ? "bg-white border-stone-200" : "bg-surface border-line"}`}>
